@@ -203,14 +203,24 @@ class EmailNotVerified(ValueError):
     """
 
 
-def change_member_email(db: Session, member: Member, email: str | None) -> None:
-    """Write a member's address to the party row and to their User row, if any.
+def change_member_email(
+    db: Session,
+    member: Member,
+    email: str | None,
+    *,
+    self_service: bool = False,
+) -> None:
+    """Write a member's mailing address.
 
     The rule and the reason it exists live in ``persons.service``, which is
     where the second caller of it is (#636). This stays as the member-shaped
     entry point because that is what the member update endpoint has.
+
+    Since #473 it writes the mailing address only and leaves ``users.email``
+    alone, and ``self_service`` is forwarded because the member update endpoint
+    is where a member reaches this write.
     """
-    change_person_email(db, member.person, email)
+    change_person_email(db, member.person, email, self_service=self_service)
 
 
 def change_member_status(

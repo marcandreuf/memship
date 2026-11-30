@@ -11,6 +11,7 @@ callback (#644) and from the scheduled sweep (#645), and what it deletes is a
 party even though what prompts it is the state of an account.
 """
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.domains.auth.models import User
@@ -23,8 +24,18 @@ from app.domains.persons.models import Contact, ContactType, Party, Person
 PRIMARY_EMAIL_TYPE_CODE = "email_main"
 
 
-class EmailTaken(ValueError):
-    """Another account already signs in with this address."""
+class MailAddressInUse(ValueError):
+    """Another party already receives the organisation's mail at this address.
+
+    Raised only for a self-service write, and the reason is the opt-out lookup
+    rather than uniqueness: see ``change_person_email``. Its own type, not a
+    plain ``ValueError``, because the endpoints answer 409 for this and 400 for
+    every other refusal the write can raise.
+
+    This replaces ``EmailTaken``, which guarded ``users.email`` from a duplicate
+    login. That write left this function with #473, and the rule left with it.
+    Registration still needs it and keeps its own in ``auth.service``.
+    """
 
 
 class MissingPrimaryEmailType(RuntimeError):
@@ -36,42 +47,82 @@ class MissingPrimaryEmailType(RuntimeError):
     """
 
 
-def change_person_email(db: Session, person: Person, email: str | None) -> None:
-    """Write a person's address to the party row and to their User row, if any.
+def change_person_email(
+    db: Session,
+    person: Person,
+    email: str | None,
+    *,
+    self_service: bool = False,
+) -> None:
+    """Write a person's mailing address, and only that.
 
-    Login reads ``users.email`` while every mail the app sends reads the party's
-    address through ``Person.email``, which is an association proxy onto
-    ``Party.email``. Writing only the party row sends mail to the corrected
-    address while sign-in still expects the old one, and nothing surfaces the
-    split. The two rows are one address, so they move together.
+    Since #473 this writes the party's **primary email contact** and nothing
+    else. ``party.email`` follows it by trigger, and ``users.email`` is not
+    touched: the login address is identity and has no write path, for anyone,
+    admins included. An address that turns out to be wrong is replaced by a new
+    registration rather than corrected.
 
-    ``users.email`` is unique, so the address must not belong to another
-    account. The party row is only checked against Users: a person with no login
-    (an admin-created member) may share an address with one, as before, since a
-    minor and a guardian legitimately do.
+    That is the lockstep #637 established being removed **on purpose**. While
+    one address did both jobs, writing the party row without the User row sent
+    mail to the corrected address while sign-in still expected the old one
+    (#98, then #636 in a second endpoint). Two addresses doing two jobs leaves
+    nothing to keep in step, and the login-uniqueness check went with the write
+    it guarded.
 
-    This was #98, fixed in ``change_member_email`` and in the member update
-    endpoint. ``PUT /persons/{id}`` assigned straight to the model and so had
-    the same defect until #636; it is now the second caller of this function,
-    which is why the function sits in ``persons`` rather than in ``members``.
+    ``self_service`` says the member is editing their own record, and it is the
+    only thing between this write and another member's opt-out.
+    ``_member_opted_out`` (``core/email.py:836``) resolves a recipient address
+    to every active member holding it and suppresses only when they **all**
+    opted out. That is the right rule for a household sharing one inbox, and it
+    was safe while only staff could compose one. A member free to point their
+    own address at somebody else's would defeat that person's opt-out without
+    their knowledge, so a self-service write refuses an address another party
+    already holds. Staff may still create the collision, because composing a
+    household is their job.
 
-    Since #473 the mailing address is written to the party's **primary email
-    contact**, not to ``party.email``. The column is still what every reader
-    reads, and a trigger keeps it equal to that contact, so writing the column
-    here as well would be writing a cache by hand beside the thing that
-    maintains it. One write path is the whole point: two is how #98 became #636.
+    Keying the opt-out on the party rather than the address is the real fix and
+    would make the guard unnecessary. It changes the send path and the call
+    sites of all six readers, so it waits for a phase of its own.
+
+    A party with a login must keep an address. The reason is no longer that it
+    *is* the login: it is that the ``operational`` tier
+    (``domains/mailing/policy.py:98``) exists so a member cannot stop their own
+    receipts and payment reminders by ticking a box, and clearing the mailing
+    address would do exactly that.
     """
-    user = person.user
-    if user is not None:
-        if not email:
-            raise ValueError("A member with a login must keep an email address")
-        taken = (
-            db.query(User).filter(User.email == email, User.id != user.id).first()
-        )
-        if taken:
-            raise EmailTaken("Email already registered")
-        user.email = email
+    if person.user is not None and not email:
+        raise ValueError("A member with a login must keep an email address")
+
+    if self_service and email:
+        _refuse_address_held_by_another_party(db, person.party_id, email)
+
     set_primary_email_contact(db, person.party_id, email)
+
+
+def _refuse_address_held_by_another_party(
+    db: Session, party_id: int, email: str
+) -> None:
+    """Refuse an address some other party already receives mail at.
+
+    Matched against ``party.email`` with ``lower()`` and nothing else, which is
+    deliberately the **same comparison** ``_member_opted_out`` makes. The guard
+    exists to cover exactly what that query treats as one address: normalising
+    harder here would refuse addresses it would never collide on, and
+    normalising less would let a collision through. The column is a trigger-
+    maintained cache of the primary email contact, so it is also the one place
+    that sees a party whose address was written straight to it, as
+    ``api/v1/endpoints/entities.py`` does for a company.
+    """
+    taken = (
+        db.query(Party.id)
+        .filter(
+            func.lower(Party.email) == email.lower(),
+            Party.id != party_id,
+        )
+        .first()
+    )
+    if taken:
+        raise MailAddressInUse("Another record already receives mail at this address")
 
 
 def set_primary_email_contact(db: Session, party_id: int, email: str | None) -> None:

@@ -32,7 +32,7 @@ from app.domains.members.schemas import (
 )
 from app.core.csv_export import stream_csv
 from app.domains.member_card.schemas import AssignNumbersResponse
-from app.domains.persons.service import EmailTaken
+from app.domains.persons.service import MailAddressInUse
 from app.domains.members.service import (
     EmailNotVerified,
     approve_registration,
@@ -247,7 +247,8 @@ def update_member(
         raise HTTPException(status_code=404, detail="Member not found")
 
     # Members can only edit themselves, and only the self-serviceable fields.
-    if not user_has(current_user, "members.write"):
+    is_staff = user_has(current_user, "members.write")
+    if not is_staff:
         own_member = (
             db.query(Member).filter(Member.party_id == current_user.party_id).first()
         )
@@ -269,11 +270,16 @@ def update_member(
     if "gender" in update_data:
         require_offered_gender(db, update_data["gender"], member.person.gender)
 
-    # The address also lives on the User row, and login reads it from there.
+    # The mailing address is a contact row with a trigger behind it, not a
+    # column on the Person, so it cannot go through the loops below. Open to
+    # the member since #473, with ``self_service`` carrying the one restriction
+    # that remains; the rule and its reason are in ``persons.service``.
     if "email" in update_data:
         try:
-            change_member_email(db, member, update_data.pop("email"))
-        except EmailTaken as e:
+            change_member_email(
+                db, member, update_data.pop("email"), self_service=not is_staff
+            )
+        except MailAddressInUse as e:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
