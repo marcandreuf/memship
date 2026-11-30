@@ -277,5 +277,38 @@
         }
       }
     }
+  },
+  "invitations": {
+    "tab": "Invitations",
+    "title": "Invitations sent",
+    "description": "Who has been invited, to which role, and where their invitation stands.",
+    "empty": "You have not invited anyone yet.",
+    "invite": "Invite",
+    "inviteDescription": "Give an address and a role. The person chooses their own name and password when they accept.",
+    "status": "Status",
+    "expires": "Expires",
+    "resend": "Resend",
+    "revoke": "Revoke",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "sent": "Invitation emailed to {email}",
+    "createdNotSent": "Invitation created. Copy the link to send it yourself.",
+    "failed": "That could not be completed",
+    "linkTitle": "Invitation link for {email}",
+    "alsoEmailed": "It was also sent by email.",
+    "notEmailed": "No email is configured, so this link is the only way to send it.",
+    "linkWarning": "It expires in 7 days and can only be used once. Anyone holding the link can create the account, so share it only with that person.",
+    "accept": "Accept the invitation",
+    "acceptDescription": "You have been invited to join as {role}. The account will be created with the address {email}.",
+    "accepted": "Account created",
+    "acceptedDescription": "You can now sign in with your email address and the password you just chose.",
+    "acceptError": "The invitation could not be accepted",
+    "linkDead": "This invitation link is not valid, has expired, or has already been used.",
+    "statuses": {
+      "pending": "Pending",
+      "accepted": "Accepted",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    }
   }
 }

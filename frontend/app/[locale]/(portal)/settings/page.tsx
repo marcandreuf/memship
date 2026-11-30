@@ -62,6 +62,7 @@ import { RegistrationSettings } from "@/features/settings/components/registratio
 import { BookingsSettings } from "@/features/settings/components/bookings-settings";
 import { RolesSettings } from "@/features/roles/components/roles-settings";
 import { UsersSettings } from "@/features/roles/components/users-settings";
+import { InvitationsSettings } from "@/features/roles/components/invitations-settings";
 import { FormSkeleton } from "@/components/ui/skeletons";
 
 const settingsSchema = z.object({
@@ -164,6 +165,11 @@ export default function SettingsPage() {
   const customRolesEnabled = Boolean(branding?.features?.custom_roles);
   const showRolesTab = has("roles.read");
   const showUsersTab = customRolesEnabled && has("users.read");
+  // Ungated, unlike the two above, and that is decision 11 of #63. Inviting a
+  // user is not a custom role, and hiding this behind that flag would remove
+  // the only in-app way to add a second super admin — reintroducing through an
+  // unrelated toggle the single point of failure invitations exist to close.
+  const showInvitationsTab = has("users.write");
   // The permission the communications endpoints require, not the role: the
   // tab follows what the API will actually let this user do.
   const canEditCommunications = has("settings.communications.write");
@@ -183,6 +189,7 @@ export default function SettingsPage() {
     // legitimately hold `roles.read` or `users.read`.
     showRolesTab && { value: "roles", label: t("roles.tab") },
     showUsersTab && { value: "users", label: t("roles.users") },
+    showInvitationsTab && { value: "invitations", label: t("invitations.tab") },
   ].filter((tab): tab is { value: string; label: string } => Boolean(tab));
 
   // Seeded lazily: `isSuperAdmin` is false while auth is still loading, and
@@ -582,6 +589,12 @@ export default function SettingsPage() {
         {showUsersTab && (
           <TabsContent value="users">
             <UsersSettings />
+          </TabsContent>
+        )}
+
+        {showInvitationsTab && (
+          <TabsContent value="invitations">
+            <InvitationsSettings />
           </TabsContent>
         )}
       </Tabs>

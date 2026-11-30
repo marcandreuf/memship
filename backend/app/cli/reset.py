@@ -35,8 +35,8 @@ KNOWN_TABLES = frozenset({
     "billing_runs",
     "bookings", "concepts", "contact_channels", "contacts", "contact_types",
     "custom_field_definitions", "custom_field_values", "discount_codes",
-    "groups", "invoice_sequences", "mail_transport_health", "members",
-    "membership_types",
+    "groups", "invitations", "invoice_sequences", "mail_transport_health",
+    "members", "membership_types",
     "notifications", "organization_settings", "party", "party_kinds",
     "payment_providers", "persons",
     "receipt_reminders", "receipts", "registration_attachments",
@@ -58,6 +58,17 @@ KNOWN_TABLES = frozenset({
 # mail credentials it reports on. Keeping it would be harmless, since a row only
 # counts against the credentials it was recorded for, but it would describe
 # credentials the reset has just removed.
+
+# `invitations` is club data and goes in full, including the ones a surviving
+# super admin issued. An invitation is an offer to join *this club*, and after a
+# reset there is no club behind it: accepting would mint an account into an
+# emptied instance. The record of who invited whom goes with the history it
+# belonged to, and re-inviting is one action.
+#
+# It is also the only safe answer. `invitations.role_id` is ON DELETE RESTRICT,
+# so an invitation outliving the custom role it confers would block that role's
+# deletion a few tables later. The children-first order above already deletes
+# these before `roles`, which is what makes a plain DELETE work here.
 
 # Instance-level configuration and lookups. A club reset never touches these.
 PRESERVED_TABLES = frozenset({

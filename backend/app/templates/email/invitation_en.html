@@ -1,0 +1,13 @@
+{% extends "_base.html" %}
+{% import "_components.html" as c with context %}
+
+{% block preheader %}You have been invited to help run {{ org }}.{% endblock %}
+
+{% block content %}
+<h1 style="{{ s.h1 }}">You have been invited to {{ org }}</h1>
+<p style="{{ s.p }}">Someone with administrative permissions has invited you to join {{ org }} as <strong>{{ role_name }}</strong>.</p>
+<p style="{{ s.p }}">To accept, choose your name and a password:</p>
+{{ c.button(accept_url, "Accept the invitation") }}
+<p style="{{ s.note }}">This link expires in {{ ttl_days }} days and can only be used once.</p>
+<p style="{{ s.note_last }}">If you were not expecting this invitation you can ignore this email: no account will be created.</p>
+{% endblock %}

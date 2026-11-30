@@ -277,5 +277,38 @@
         }
       }
     }
+  },
+  "invitations": {
+    "tab": "Invitacions",
+    "title": "Invitacions enviades",
+    "description": "Qui ha estat convidat, amb quin rol i en quin estat es troba la seva invitació.",
+    "empty": "Encara no has convidat ningú.",
+    "invite": "Convidar",
+    "inviteDescription": "Indica una adreça i un rol. La persona triarà el seu nom i la seva contrasenya en acceptar.",
+    "status": "Estat",
+    "expires": "Caduca",
+    "resend": "Reenviar",
+    "revoke": "Anul·lar",
+    "copy": "Copiar enllaç",
+    "copied": "Enllaç copiat",
+    "sent": "Invitació enviada a {email}",
+    "createdNotSent": "Invitació creada. Copia l'enllaç per enviar-l'hi tu.",
+    "failed": "No s'ha pogut completar l'operació",
+    "linkTitle": "Enllaç d'invitació per a {email}",
+    "alsoEmailed": "També s'ha enviat per correu electrònic.",
+    "notEmailed": "No hi ha correu configurat, així que aquest enllaç és l'única manera d'enviar-la.",
+    "linkWarning": "Caduca en 7 dies i només es pot fer servir una vegada. Qui tingui l'enllaç pot crear el compte, així que comparteix-lo només amb aquesta persona.",
+    "accept": "Acceptar la invitació",
+    "acceptDescription": "T'han convidat a unir-te com a {role}. El compte es crearà amb l'adreça {email}.",
+    "accepted": "Compte creat",
+    "acceptedDescription": "Ja pots iniciar sessió amb la teva adreça de correu i la contrasenya que acabes de triar.",
+    "acceptError": "No s'ha pogut acceptar la invitació",
+    "linkDead": "Aquest enllaç d'invitació no és vàlid, ha caducat o ja s'ha fet servir.",
+    "statuses": {
+      "pending": "Pendent",
+      "accepted": "Acceptada",
+      "revoked": "Anul·lada",
+      "expired": "Caducada"
+    }
   }
 }

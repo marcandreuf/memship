@@ -1,5 +1,7 @@
 """Auth request/response schemas."""
 
+from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -159,3 +161,76 @@ class UserListItem(BaseModel):
     last_name: str
     is_active: bool
     roles: list[RoleSummary]
+
+
+class InvitationCreate(BaseModel):
+    """What an inviter supplies: an address and a role, and nothing else.
+
+    No name and no password. The person accepting provides those, so no
+    generated credential is ever transmitted and the member record carries the
+    name they call themselves (#63, decision 3).
+    """
+
+    email: Email
+    role_id: int
+
+
+class AssignableRole(BaseModel):
+    """A role the caller may confer, for the invitation form's picker.
+
+    Deliberately not ``RoleRead``: this is served outside the ``custom_roles``
+    gate, so it carries the two fields a picker needs and nothing about
+    permissions or assignment counts.
+    """
+
+    id: int
+    name: str
+
+
+class InvitationRead(BaseModel):
+    id: int
+    email: str
+    role_id: int
+    role_name: str
+    # Derived rather than stored: the row carries stamps, and "expired" is a
+    # comparison against now that no column can hold correctly.
+    status: Literal["pending", "accepted", "revoked", "expired"]
+    expires_at: datetime
+    created_at: datetime | None = None
+    accepted_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
+class InvitationIssued(BaseModel):
+    """The response to issuing or resending, carrying the one plaintext token.
+
+    ``accept_url`` is always present, whether or not the mail went out. The
+    invitation that matters most is the second super admin on a box installed
+    an hour ago, which is precisely the install with no SMTP yet, so requiring
+    email there would leave the shell as the only way to add an administrator
+    (decision 4). ``emailed`` says which happened, so the UI can tell the truth
+    instead of reporting a send that did not occur, which is the failure #40 was
+    filed about.
+    """
+
+    invitation: InvitationRead
+    accept_url: str
+    emailed: bool
+
+
+class InvitationPreview(BaseModel):
+    """What the accept page may know before anyone authenticates.
+
+    The address and the role name, so the page can say who the invitation is
+    for. Nothing identifying the inviter, and nothing about any other
+    invitation.
+    """
+
+    email: str
+    role_name: str
+
+
+class InvitationAccept(BaseModel):
+    first_name: NonBlank(100)
+    last_name: NonBlank(100)
+    password: str = Field(min_length=8, max_length=128)

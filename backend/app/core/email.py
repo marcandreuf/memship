@@ -143,6 +143,11 @@ _SUBJECTS = {
         "ca": "Ja tens un compte a {org}",
         "en": "You already have an account at {org}",
     },
+    "invitation": {
+        "es": "Te han invitado a {org}",
+        "ca": "T'han convidat a {org}",
+        "en": "You have been invited to {org}",
+    },
     "registration_confirmed": {
         "es": "Inscripción confirmada: {activity}",
         "ca": "Inscripció confirmada: {activity}",
@@ -1072,6 +1077,31 @@ def send_verification_email(
         "first_name": first_name,
         "verification_url": verification_url,
     })
+
+
+def send_invitation_email(
+    to: str, role_name: str, accept_url: str, locale: str = "es"
+) -> bool:
+    """Mail an invitation to the address an admin named (#63).
+
+    No ``first_name``: the inviter supplies an address and a role and nothing
+    else, and the person accepting is the one who says what they are called.
+    So this is the one account mail that cannot greet its recipient by name,
+    and the templates open on the organization instead.
+
+    The TTL goes into the body because it is the one thing the recipient has to
+    act on, and it comes from the service rather than being written into three
+    templates that would then have to be found and changed together.
+    """
+    from app.domains.auth.invitations import INVITATION_TTL_DAYS
+
+    org = get_email_branding().name
+    return _send_templated("invitation", to, locale, {
+        "org": org,
+        "role_name": role_name,
+        "accept_url": accept_url,
+        "ttl_days": INVITATION_TTL_DAYS,
+    }, subject_args={"org": org})
 
 
 def send_registration_approved_email(

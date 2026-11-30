@@ -12,7 +12,23 @@ function approvePendingApplicant(notification: {
     last_name: "Notify",
     email,
     password: "Approve-Notify-2026!",
-  });
+  })
+    // Confirm the address before approving. Since #643 an unverified
+    // registration cannot be approved at all — the endpoint answers 403, so
+    // every test in this file failed on the dialog that never closed. The
+    // registration above is the whole setup for these tests, and it was
+    // written when "pending" was the only thing approval checked.
+    //
+    // The token comes back in the response body only in development, which is
+    // where this suite runs; `_dev_tokens_allowed` keeps it out of every other
+    // environment, because returning it anywhere else would be an
+    // unauthenticated account-takeover primitive.
+    .its("body.verification_token")
+    .then((token) => {
+      expect(token, "dev-mode registration returns a verification token").to.be
+        .a("string");
+      cy.request("POST", "/api/auth/verify-email", { token });
+    });
 
   cy.loginAsAdmin();
   cy.request(`/api/members?status=pending&search=${encodeURIComponent(email)}`)

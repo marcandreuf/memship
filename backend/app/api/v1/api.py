@@ -30,6 +30,7 @@ from app.api.v1.endpoints import (
     membership_purchase,
     payment_providers,
     remittances,
+    invitations,
     roles,
     membership_types,
     persons,
@@ -76,6 +77,19 @@ api_router.include_router(reports.router, dependencies=_approved_only)
 api_router.include_router(settings.router)
 api_router.include_router(roles.permissions_router)
 api_router.include_router(roles.router)
+# Before ``roles.users_router``, and that order is load-bearing. Both carry the
+# ``/users`` prefix, and that router has ``GET /users/{user_id}`` with an int
+# path param, so registering it first makes ``GET /users/invitations`` match
+# that route and answer 422 on the parse. FastAPI resolves in registration
+# order, so the literal path has to be mounted first.
+#
+# Separate from that router, rather than more routes on it, because every route
+# there opens with ``require_custom_roles_enabled``. Switching that flag off
+# must not remove the only in-app way to add a second super admin, which would
+# reintroduce through an unrelated toggle the single point of failure
+# invitations exist to close (#63, decision 11).
+api_router.include_router(invitations.invitations_router)
+api_router.include_router(invitations.public_invitations_router)
 api_router.include_router(roles.users_router)
 api_router.include_router(logo.router)
 api_router.include_router(contacts.router, dependencies=_approved_only)

@@ -212,3 +212,72 @@ class UserIdentity(Base):
     def _normalise_email(self, _key, value):
         """Same rule as ``User.email`` — see the validator there (#191)."""
         return normalize_email(value)
+
+
+class Invitation(Base):
+    """An admin's standing offer of an account at a given role (#63).
+
+    A table of its own rather than a half-created ``users`` row, and the reason
+    is the unique index on ``users.email``: a placeholder account would squat
+    the address, so a revoked or expired invitation would block that person
+    from ever registering themselves. A pending invitee has no password, must
+    not authenticate, must not appear in the user list as though real, and must
+    be revocable without deleting an account.
+
+    The row outlives acceptance. It is the record of who let whom in, which is
+    why ``accepted_at`` and ``revoked_at`` are stamps rather than a status
+    column, and why nothing here is deleted on accept.
+
+    ``token_hash`` holds a SHA-256, never the token. The plaintext exists once,
+    in the mail or the copied link. A leaked backup therefore carries no usable
+    invitations, which matters more here than anywhere else in memship, because
+    an invitation can mint a super admin.
+    """
+
+    __tablename__ = "invitations"
+    __table_args__ = (
+        # Every lookup is by digest, and it has to be fast and unambiguous.
+        UniqueConstraint("token_hash", name="uq_invitations_token_hash"),
+        Index("idx_invitations_email", "email"),
+        # One live invitation per address. Partial, so the accepted and revoked
+        # rows this table deliberately keeps do not block a fresh invite to the
+        # same person. Resend (decision 6) revokes before it issues, so it
+        # passes through this rather than racing it.
+        Index(
+            "uq_invitations_pending_email",
+            "email",
+            unique=True,
+            postgresql_where=text("accepted_at IS NULL AND revoked_at IS NULL"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    email = Column(String(255), nullable=False)
+    # RESTRICT: an invitation names the role it confers, so deleting a role
+    # with one outstanding must fail rather than leave an invite that would
+    # grant nothing on accept. Same reasoning as ``user_roles.role_id``.
+    role_id = Column(
+        Integer, ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False
+    )
+    token_hash = Column(String(64), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    # SET NULL, not CASCADE: the record of who let someone in must survive the
+    # inviter's own account being removed.
+    invited_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    accepted_at = Column(DateTime(timezone=True))
+    revoked_at = Column(DateTime(timezone=True))
+
+    role = relationship("Role")
+    invited_by = relationship("User", foreign_keys=[invited_by_user_id])
+
+    @validates("email")
+    def _normalise_email(self, _key, value):
+        """Same rule as ``User.email`` — see the validator there (#191).
+
+        Load-bearing twice over here: decision 12 refuses an address a verified
+        account already holds, and the partial unique index above means one
+        live invitation per address. Both compare stored values, so a capital
+        letter must not be able to produce a second row either check misses.
+        """
+        return normalize_email(value)

@@ -1,0 +1,688 @@
+"""Invitations: an administrator onboarded without shell access (#63).
+
+`auth.service.register_user` is the only other production path that builds a
+``User``, and it belongs to public self-registration. On an install with
+``public_registration`` off, which is what a private club wants, there was no
+way to add a second administrator at all, so a club that lost its only super
+admin needed a shell on the server to get back in.
+
+The tests are grouped by the decision each one holds in place, because the
+decisions are what a future change has to argue against rather than guess at.
+"""
+
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+from app.core.security.jwt import create_access_token
+from app.core.security.password import hash_password
+from app.domains.audit.models import AuditLog
+from app.domains.auth.models import Invitation, Role, User
+from app.domains.members.models import Member, MembershipType
+from app.domains.organizations.models import OrganizationSettings
+from app.domains.persons.models import Party, Person
+
+
+def _cookie(user):
+    return {"access_token": create_access_token(user.id)}
+
+
+def _token_of(accept_url: str) -> str:
+    return parse_qs(urlparse(accept_url).query)["token"][0]
+
+
+@pytest.fixture(autouse=True)
+def org(db):
+    org = db.query(OrganizationSettings).filter(OrganizationSettings.id == 1).first()
+    if not org:
+        org = OrganizationSettings(
+            id=1, name="Test Club", locale="es", timezone="Europe/Madrid",
+            currency="EUR", date_format="DD/MM/YYYY",
+        )
+        db.add(org)
+    org.features = {"custom_roles": True}
+    db.flush()
+    return org
+
+
+@pytest.fixture(autouse=True)
+def membership_type(db):
+    """``accept`` allocates a number and needs a default type to attach to."""
+    mt = (
+        db.query(MembershipType)
+        .filter(MembershipType.slug == "inv-standard")
+        .first()
+    )
+    if not mt:
+        mt = MembershipType(
+            name="Invite Standard", slug="inv-standard", base_price=10,
+            billing_frequency="annual",
+        )
+        db.add(mt)
+        db.flush()
+    return mt
+
+
+@pytest.fixture
+def no_transport(monkeypatch):
+    """No mail provider configured — the state of a fresh install."""
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.invitations.mailing_enabled", lambda db: False
+    )
+
+
+@pytest.fixture
+def working_transport(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.invitations.mailing_enabled", lambda db: True
+    )
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.invitations.send_invitation_email",
+        lambda to, role_name, url, locale: sent.append((to, role_name, url, locale))
+        or True,
+    )
+    return sent
+
+
+def _user(db, role="super_admin", email=None):
+    email = email or f"{role}-inv@examplee6e3b1.com"
+    person = Person(first_name=role.title(), last_name="Inviter", email=email)
+    db.add(person)
+    db.flush()
+    user = User(
+        party_id=person.party_id, email=email,
+        password_hash=hash_password("password123"), role=role, is_active=True,
+        email_verified=True,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _role_id(db, slug):
+    return db.query(Role).filter(Role.slug == slug).first().id
+
+
+def _invite(client, caller, db, email, slug="member"):
+    return client.post(
+        "/api/v1/users/invitations",
+        json={"email": email, "role_id": _role_id(db, slug)},
+        cookies=_cookie(caller),
+    )
+
+
+class TestWhoMayInvite:
+    """Decision 5: reuse ``is_assignable_by`` rather than write a second matrix.
+
+    The rule it already encodes gives the asked-for model for free: super
+    admins invite super admins and club admins, and nobody can confer
+    permissions they do not themselves hold.
+    """
+
+    def test_a_super_admin_may_invite_a_super_admin(self, client, db):
+        boss = _user(db, "super_admin")
+
+        r = _invite(client, boss, db, "new-boss@examplee6e3b1.com", "super_admin")
+
+        assert r.status_code == 201
+        assert r.json()["invitation"]["role_name"]
+
+    def test_an_admin_may_not_invite_a_super_admin(self, client, db):
+        admin = _user(db, "admin")
+
+        r = _invite(client, admin, db, "sneaky@examplee6e3b1.com", "super_admin")
+
+        assert r.status_code == 403
+        assert db.query(Invitation).count() == 0
+
+    def test_an_admin_may_invite_a_member(self, client, db):
+        admin = _user(db, "admin")
+
+        r = _invite(client, admin, db, "newcomer@examplee6e3b1.com", "member")
+
+        assert r.status_code == 201
+
+    def test_a_member_cannot_reach_the_endpoint_at_all(self, client, db):
+        member = _user(db, "member", email="plain-member@examplee6e3b1.com")
+
+        r = _invite(client, member, db, "friend@examplee6e3b1.com", "member")
+
+        assert r.status_code == 403
+
+    def test_a_refused_invitation_writes_nothing(self, client, db):
+        """Order matters in ``issue_invitation``: the role is checked before the
+        collision handling, so a refusal cannot have deleted an account."""
+        admin = _user(db, "admin")
+        squatter = _unverified_account(db, "squatter@examplee6e3b1.com")
+        party_id = squatter.party_id
+
+        r = _invite(client, admin, db, "squatter@examplee6e3b1.com", "super_admin")
+
+        assert r.status_code == 403
+        assert db.query(Party).filter(Party.id == party_id).first() is not None
+
+
+class TestItIsNotBehindTheCustomRolesFlag:
+    """Decision 11, and the reason it is a decision.
+
+    Every route on the users router in ``roles.py`` opens with
+    ``require_custom_roles_enabled``. If invitations inherited that, switching
+    an unrelated toggle off would remove the only in-app way to add a second
+    super admin, reintroducing the exact single point of failure this feature
+    closes.
+    """
+
+    def test_inviting_works_with_the_flag_off(self, client, db, org):
+        org.features = {}
+        db.flush()
+        boss = _user(db, "super_admin")
+
+        assert client.get("/api/v1/users", cookies=_cookie(boss)).status_code == 404
+
+        r = _invite(client, boss, db, "flag-off@examplee6e3b1.com", "admin")
+        assert r.status_code == 201
+
+    def test_the_role_picker_is_populated_with_the_flag_off(self, client, db, org):
+        """The other half of decision 11, and the half that is easy to miss.
+
+        Hiding the tab is not the only way to remove the invite path: feeding
+        its role picker from ``GET /roles``, which the flag gates, would leave
+        an install able to list and revoke but never to issue. So the roles the
+        form offers come from the invitations router, outside the gate.
+        """
+        org.features = {}
+        db.flush()
+        boss = _user(db, "super_admin")
+
+        assert client.get("/api/v1/roles", cookies=_cookie(boss)).status_code == 404
+
+        r = client.get(
+            "/api/v1/users/invitations/assignable-roles", cookies=_cookie(boss)
+        )
+        assert r.status_code == 200
+        assert {role["name"] for role in r.json()} >= {"Administrator", "Member"}
+
+    def test_the_picker_offers_only_what_the_caller_may_confer(self, client, db):
+        """Same predicate as the write path, so the form cannot offer a role
+        the POST would refuse with 403."""
+        admin = _user(db, "admin")
+
+        r = client.get(
+            "/api/v1/users/invitations/assignable-roles", cookies=_cookie(admin)
+        )
+
+        assert r.status_code == 200
+        assert "Super Admin" not in {role["name"] for role in r.json()}
+
+    def test_accepting_works_with_the_flag_off(self, client, db, org):
+        org.features = {}
+        db.flush()
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "flag-off-accept@examplee6e3b1.com", "admin")
+
+        token = _token_of(issued.json()["accept_url"])
+        r = client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Flag", "last_name": "Off", "password": "password123"},
+        )
+        assert r.status_code == 201
+
+
+class TestBothDeliveryPaths:
+    """Decision 4: the accept URL is always returned, the mail is best effort.
+
+    The invitation that matters most is the second super admin on a box
+    installed an hour ago, which is exactly the install with no SMTP yet.
+    """
+
+    def test_with_no_transport_the_link_is_the_whole_interaction(
+        self, client, db, no_transport
+    ):
+        boss = _user(db, "super_admin")
+
+        r = _invite(client, boss, db, "linkonly@examplee6e3b1.com", "admin")
+
+        assert r.status_code == 201
+        body = r.json()
+        assert body["emailed"] is False
+        assert "token=" in body["accept_url"]
+
+    def test_with_a_transport_it_is_emailed_and_the_link_still_returned(
+        self, client, db, working_transport
+    ):
+        boss = _user(db, "super_admin")
+
+        r = _invite(client, boss, db, "mailed@examplee6e3b1.com", "admin")
+
+        assert r.status_code == 201
+        body = r.json()
+        assert body["emailed"] is True
+        assert "token=" in body["accept_url"]
+        assert len(working_transport) == 1
+        to, role_name, url, _locale = working_transport[0]
+        assert to == "mailed@examplee6e3b1.com"
+        assert url == body["accept_url"]
+        assert role_name
+
+    def test_the_link_opens_the_locale_prefixed_accept_page(self, client, db):
+        """#353: an unprefixed path produced ``/eslogin`` and shipped two 404s
+        in an email. The one builder here is prefixed, so assert the shape."""
+        boss = _user(db, "super_admin")
+
+        r = _invite(client, boss, db, "prefixed@examplee6e3b1.com", "admin")
+
+        assert "/es/invitation?token=" in r.json()["accept_url"]
+
+
+class TestAcceptance:
+    def test_invite_accept_then_sign_in(self, client, db, working_transport):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "accepts@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+
+        r = client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={
+                "first_name": "Nova",
+                "last_name": "Admin",
+                "password": "password123",
+            },
+        )
+        assert r.status_code == 201
+
+        created = (
+            db.query(User).filter(User.email == "accepts@examplee6e3b1.com").first()
+        )
+        assert created is not None
+        # Following a link sent to the address *is* proof of mailbox control, so
+        # a confirmation mail afterwards would be theatre (decision 3).
+        assert created.email_verified is True
+        assert created.person.first_name == "Nova"
+        assert "admin" in {role.slug for role in created.roles}
+
+        # Decision 9: no approval queue, and a number is allocated.
+        member = db.query(Member).filter(Member.party_id == created.party_id).first()
+        assert member is not None
+        assert member.status == "active"
+        assert member.member_number
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "accepts@examplee6e3b1.com",
+                "password": "password123",
+            },
+        )
+        assert login.status_code == 200
+
+    def test_the_role_grant_is_audited_like_a_promotion(
+        self, client, db, working_transport
+    ):
+        """Decision 7: the table records the invitation lifecycle, so the audit
+        log's job is the thing it cannot show, that an account gained a role."""
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "audited@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Au", "last_name": "Dited", "password": "password123"},
+        )
+
+        created = (
+            db.query(User).filter(User.email == "audited@examplee6e3b1.com").first()
+        )
+        entry = (
+            db.query(AuditLog)
+            .filter(
+                AuditLog.table_name == "user_roles",
+                AuditLog.record_id == created.id,
+            )
+            .first()
+        )
+        assert entry is not None
+        assert entry.changed_fields == ["+admin"]
+        assert entry.user_id == boss.id
+
+    def test_the_address_starts_as_both_login_and_mailing_address(
+        self, client, db, working_transport
+    ):
+        """Same shape a self-registration lands in, with one writer between the
+        two rows (#473)."""
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "bothrows@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Both", "last_name": "Rows", "password": "password123"},
+        )
+
+        created = (
+            db.query(User).filter(User.email == "bothrows@examplee6e3b1.com").first()
+        )
+        assert created.person.email == "bothrows@examplee6e3b1.com"
+
+    def test_a_token_works_once(self, client, db, working_transport):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "once@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+        body = {"first_name": "On", "last_name": "Ce", "password": "password123"}
+
+        assert client.post(
+            f"/api/v1/auth/invitations/{token}/accept", json=body
+        ).status_code == 201
+        assert client.post(
+            f"/api/v1/auth/invitations/{token}/accept", json=body
+        ).status_code == 404
+
+    def test_the_preview_says_who_the_invitation_is_for(self, client, db):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "preview@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+
+        r = client.get(f"/api/v1/auth/invitations/{token}")
+
+        assert r.status_code == 200
+        assert r.json()["email"] == "preview@examplee6e3b1.com"
+        assert r.json()["role_name"]
+
+
+class TestEveryDeadTokenAnswersTheSame:
+    """Decision 8: one 404 for unknown, expired, revoked and accepted.
+
+    Telling them apart would confirm to anyone holding a stale link that an
+    address had been invited.
+    """
+
+    def _dead_tokens(self, client, db):
+        boss = _user(db, "super_admin")
+
+        expired = _invite(client, boss, db, "expired@examplee6e3b1.com", "admin")
+        expired_token = _token_of(expired.json()["accept_url"])
+        row = db.query(Invitation).filter(
+            Invitation.email == "expired@examplee6e3b1.com"
+        ).first()
+        row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.flush()
+
+        revoked = _invite(client, boss, db, "revoked@examplee6e3b1.com", "admin")
+        revoked_id = revoked.json()["invitation"]["id"]
+        revoked_token = _token_of(revoked.json()["accept_url"])
+        client.delete(
+            f"/api/v1/users/invitations/{revoked_id}", cookies=_cookie(boss)
+        )
+
+        accepted = _invite(client, boss, db, "accepted@examplee6e3b1.com", "admin")
+        accepted_token = _token_of(accepted.json()["accept_url"])
+        client.post(
+            f"/api/v1/auth/invitations/{accepted_token}/accept",
+            json={"first_name": "Ac", "last_name": "Cepted", "password": "password123"},
+        )
+
+        return {
+            "unknown": "not-a-real-token",
+            "expired": expired_token,
+            "revoked": revoked_token,
+            "accepted": accepted_token,
+        }
+
+    def test_the_preview_404s_identically_for_all_four(self, client, db):
+        bodies = set()
+        for name, token in self._dead_tokens(client, db).items():
+            r = client.get(f"/api/v1/auth/invitations/{token}")
+            assert r.status_code == 404, name
+            bodies.add(r.json()["detail"])
+        assert len(bodies) == 1
+
+    def test_accept_404s_identically_for_all_four(self, client, db):
+        body = {"first_name": "No", "last_name": "Pe", "password": "password123"}
+        bodies = set()
+        for name, token in self._dead_tokens(client, db).items():
+            r = client.post(f"/api/v1/auth/invitations/{token}/accept", json=body)
+            assert r.status_code == 404, name
+            bodies.add(r.json()["detail"])
+        assert len(bodies) == 1
+
+
+def _unverified_account(db, email):
+    """An abandoned sign-up: a real party, a pending member, nothing proven."""
+    person = Person(first_name="Aban", last_name="Doned", email=email)
+    db.add(person)
+    db.flush()
+    user = User(
+        party_id=person.party_id, email=email,
+        password_hash=hash_password("password123"), role="member", is_active=True,
+        email_verified=False,
+    )
+    db.add(user)
+    db.flush()
+    db.add(
+        Member(
+            party_id=person.party_id, member_number=None, status="pending",
+        )
+    )
+    db.flush()
+    return user
+
+
+class TestCollisionsWithAnExistingAccount:
+    def test_a_verified_account_is_refused_and_named(self, client, db):
+        """Decision 12. That person already has a way in, so what is wanted is a
+        role change, which ``replace_user_roles`` does with the same guards."""
+        boss = _user(db, "super_admin")
+        _user(db, "member", email="already-in@examplee6e3b1.com")
+
+        r = _invite(client, boss, db, "already-in@examplee6e3b1.com", "admin")
+
+        assert r.status_code == 409
+        assert "already-in@examplee6e3b1.com" in r.json()["detail"]
+        assert db.query(Invitation).count() == 0
+
+    def test_an_unverified_account_is_deleted_and_the_invite_proceeds(
+        self, client, db
+    ):
+        """Decision 13. Nobody proved they hold the address, and an admin
+        choosing to invite it is stronger evidence than an abandoned sign-up."""
+        boss = _user(db, "super_admin")
+        squatter = _unverified_account(db, "abandoned@examplee6e3b1.com")
+        party_id = squatter.party_id
+        user_id = squatter.id
+
+        r = _invite(client, boss, db, "abandoned@examplee6e3b1.com", "admin")
+
+        assert r.status_code == 201
+        assert db.query(User).filter(User.id == user_id).first() is None
+        assert db.query(Party).filter(Party.id == party_id).first() is None
+        assert db.query(Member).filter(Member.party_id == party_id).first() is None
+
+    def test_the_discard_is_audited_with_its_own_reason(self, client, db):
+        """``discard_unverified_account`` is shared with SSO and the sweep, so
+        the audit trail has to say which of the three did it."""
+        boss = _user(db, "super_admin")
+        squatter = _unverified_account(db, "audit-discard@examplee6e3b1.com")
+        party_id = squatter.party_id
+
+        _invite(client, boss, db, "audit-discard@examplee6e3b1.com", "admin")
+
+        entry = (
+            db.query(AuditLog)
+            .filter(
+                AuditLog.table_name == "party",
+                AuditLog.record_id == party_id,
+                AuditLog.action == "delete",
+            )
+            .first()
+        )
+        assert entry is not None
+        assert "invitation" in entry.old_values["reason"]
+
+    def test_the_freed_address_can_then_be_accepted(self, client, db):
+        boss = _user(db, "super_admin")
+        _unverified_account(db, "freed@examplee6e3b1.com")
+        issued = _invite(client, boss, db, "freed@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+
+        r = client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Fr", "last_name": "Eed", "password": "password123"},
+        )
+
+        assert r.status_code == 201
+        fresh = db.query(User).filter(User.email == "freed@examplee6e3b1.com").first()
+        assert fresh.email_verified is True
+
+
+class TestResendAndRevoke:
+    """Decision 6: both, and resend replaces rather than adds a second door."""
+
+    def test_resend_invalidates_the_previous_token(self, client, db):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "resend@examplee6e3b1.com", "admin")
+        first = _token_of(issued.json()["accept_url"])
+        invitation_id = issued.json()["invitation"]["id"]
+
+        again = client.post(
+            f"/api/v1/users/invitations/{invitation_id}/resend",
+            cookies=_cookie(boss),
+        )
+        assert again.status_code == 200
+        second = _token_of(again.json()["accept_url"])
+        assert second != first
+
+        assert client.get(f"/api/v1/auth/invitations/{first}").status_code == 404
+        assert client.get(f"/api/v1/auth/invitations/{second}").status_code == 200
+
+    def test_resend_restarts_the_window(self, client, db):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "restart@examplee6e3b1.com", "admin")
+        invitation_id = issued.json()["invitation"]["id"]
+        row = db.query(Invitation).filter(Invitation.id == invitation_id).first()
+        row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.flush()
+
+        again = client.post(
+            f"/api/v1/users/invitations/{invitation_id}/resend",
+            cookies=_cookie(boss),
+        )
+
+        assert again.status_code == 200
+        token = _token_of(again.json()["accept_url"])
+        assert client.get(f"/api/v1/auth/invitations/{token}").status_code == 200
+
+    def test_revoke_kills_the_link_and_keeps_the_row(self, client, db):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "revoke-me@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+        invitation_id = issued.json()["invitation"]["id"]
+
+        r = client.delete(
+            f"/api/v1/users/invitations/{invitation_id}", cookies=_cookie(boss)
+        )
+
+        assert r.status_code == 200
+        assert r.json()["status"] == "revoked"
+        assert client.get(f"/api/v1/auth/invitations/{token}").status_code == 404
+        assert db.query(Invitation).filter(Invitation.id == invitation_id).first()
+
+    def test_an_accepted_invitation_cannot_be_revoked_or_resent(self, client, db):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "done@examplee6e3b1.com", "admin")
+        token = _token_of(issued.json()["accept_url"])
+        invitation_id = issued.json()["invitation"]["id"]
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Do", "last_name": "Ne", "password": "password123"},
+        )
+
+        assert client.delete(
+            f"/api/v1/users/invitations/{invitation_id}", cookies=_cookie(boss)
+        ).status_code == 400
+        assert client.post(
+            f"/api/v1/users/invitations/{invitation_id}/resend",
+            cookies=_cookie(boss),
+        ).status_code == 400
+
+    def test_a_revoked_invitation_cannot_be_resent(self, client, db):
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "revoked-resend@examplee6e3b1.com", "admin")
+        invitation_id = issued.json()["invitation"]["id"]
+        client.delete(
+            f"/api/v1/users/invitations/{invitation_id}", cookies=_cookie(boss)
+        )
+
+        r = client.post(
+            f"/api/v1/users/invitations/{invitation_id}/resend",
+            cookies=_cookie(boss),
+        )
+
+        assert r.status_code == 400
+
+
+class TestOneLiveInvitationPerAddress:
+    def test_a_second_live_invitation_is_refused_with_the_choice(self, client, db):
+        """Enforced underneath by the partial unique index, and refused here so
+        the admin is told to resend or revoke rather than handed a 500."""
+        boss = _user(db, "super_admin")
+        _invite(client, boss, db, "twice@examplee6e3b1.com", "admin")
+
+        r = _invite(client, boss, db, "twice@examplee6e3b1.com", "member")
+
+        assert r.status_code == 409
+        assert "pending" in r.json()["detail"].lower()
+
+    def test_a_revoked_one_does_not_block_a_fresh_invitation(self, client, db):
+        """Why the index is partial: the revoked and accepted rows are kept as
+        the record of who let whom in, and must not wedge the address."""
+        boss = _user(db, "super_admin")
+        issued = _invite(client, boss, db, "again@examplee6e3b1.com", "admin")
+        client.delete(
+            f"/api/v1/users/invitations/{issued.json()['invitation']['id']}",
+            cookies=_cookie(boss),
+        )
+
+        r = _invite(client, boss, db, "again@examplee6e3b1.com", "admin")
+
+        assert r.status_code == 201
+
+    def test_the_address_is_matched_however_it_is_capitalised(self, client, db):
+        """#191: the model normalises, and both the decision-12 check and the
+        index compare stored values, so a capital must not slip a second row
+        past either."""
+        boss = _user(db, "super_admin")
+        _invite(client, boss, db, "caps@examplee6e3b1.com", "admin")
+
+        r = _invite(client, boss, db, "Caps@Examplee6e3b1.com", "admin")
+
+        assert r.status_code == 409
+
+
+class TestTheListing:
+    def test_it_shows_every_state_newest_first(self, client, db):
+        boss = _user(db, "super_admin")
+        _invite(client, boss, db, "list-a@examplee6e3b1.com", "admin")
+        second = _invite(client, boss, db, "list-b@examplee6e3b1.com", "admin")
+        client.delete(
+            f"/api/v1/users/invitations/{second.json()['invitation']['id']}",
+            cookies=_cookie(boss),
+        )
+
+        r = client.get("/api/v1/users/invitations", cookies=_cookie(boss))
+
+        assert r.status_code == 200
+        rows = r.json()
+        assert [row["email"] for row in rows][:2] == [
+            "list-b@examplee6e3b1.com",
+            "list-a@examplee6e3b1.com",
+        ]
+        assert rows[0]["status"] == "revoked"
+        assert rows[1]["status"] == "pending"
+
+    def test_a_member_cannot_read_it(self, client, db):
+        member = _user(db, "member", email="nosy@examplee6e3b1.com")
+
+        r = client.get("/api/v1/users/invitations", cookies=_cookie(member))
+
+        assert r.status_code == 403

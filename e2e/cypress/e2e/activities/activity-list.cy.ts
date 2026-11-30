@@ -53,6 +53,13 @@ describe("Activity List — Member", () => {
   });
 
   it("shows published activities as cards", () => {
+    // Filtered by name, for the reason #461 documents. The unfiltered list
+    // shows 20 newest-first and the seeded Summer Soccer Camp is exactly the
+    // 20th, so any activity another worker publishes for the length of its
+    // spec pushes it to page 2 and this fails on correct behaviour. The same
+    // fix was applied to `registrations/eligibility-rules.cy.ts` 8.2 and never
+    // here; the admin test above already searches before asserting.
+    cy.get('input[placeholder*="Search"]').type("Soccer");
     cy.contains("Summer Soccer Camp").should("be.visible");
   });
 
