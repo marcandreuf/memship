@@ -212,11 +212,26 @@ class TestMemberSelfEditIsFieldLimited:
         db.refresh(member)
         assert member.internal_notes is None
 
-    def test_a_member_cannot_rewrite_their_person_email(
+    def test_a_member_may_rewrite_their_own_mailing_address(
         self, client, db, standard_type
     ):
-        """Which is what made the shared-email receipt lookup exploitable, and
-        what desynchronises the Person row from ``users.email``."""
+        """Opened by #473, and the two reasons it was shut are both answered.
+
+        It desynchronised the Person row from ``users.email``: that is now the
+        point. The login address is identity, has no write path from any seat,
+        and does not follow this write, so there is no longer one address doing
+        two jobs to keep in step.
+
+        It made the shared-email receipt lookup exploitable: that lookup no
+        longer keys on the address. ``receipts._own_member`` resolves the
+        caller through ``Member.party_id == user.party_id``, and its docstring
+        says why, so a member pointing their address at somebody else's reaches
+        none of their receipts.
+
+        What a member still may not do is take an address another party
+        receives mail at, which would defeat that party's email opt-out. That
+        guard and its reasoning are in ``test_persons_email_split.py``.
+        """
         user, member = _account(db, standard_type, "email-guard@examplee6e3b1.com")
 
         r = client.put(
@@ -225,9 +240,11 @@ class TestMemberSelfEditIsFieldLimited:
             cookies=_cookie(user),
         )
 
-        assert r.status_code == 403
+        assert r.status_code == 200
         db.refresh(member)
-        assert member.person.email == "email-guard@examplee6e3b1.com"
+        db.refresh(user)
+        assert member.person.email == "someone-else-guard@examplee6e3b1.com"
+        assert user.email == "email-guard@examplee6e3b1.com"
 
     def test_a_member_may_still_edit_their_own_name(
         self, client, db, standard_type

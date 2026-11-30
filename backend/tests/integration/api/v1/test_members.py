@@ -204,8 +204,15 @@ class TestMemberCRUD:
         assert response.status_code == 200
         assert response.json()["person"]["first_name"] == "Updated"
 
-    def test_update_email_moves_the_login_address_too(self, client, db):
-        """Login reads User.email, mail reads Person.email — one address."""
+    def test_update_email_leaves_the_login_address_behind(self, client, db):
+        """Two addresses doing two jobs since #473.
+
+        This asserted the opposite until then, and correctly: while one column
+        was both the address the club writes to and the address the account
+        signs in with, moving one without the other was #98. ``users.email`` is
+        now identity with no write path from any seat, so the lockstep is gone
+        on purpose and a staff write reaches the mailing address only.
+        """
         admin = _create_admin(db)
         user, member = _create_member_user(db, "old-address@examplee6e3b1.com")
         client.cookies.update(_auth_cookie(admin))
@@ -217,22 +224,35 @@ class TestMemberCRUD:
         assert response.status_code == 200
         assert response.json()["person"]["email"] == "new-address@examplee6e3b1.com"
         db.refresh(user)
-        assert user.email == "new-address@examplee6e3b1.com"
+        assert user.email == "old-address@examplee6e3b1.com"
 
-    def test_update_email_rejects_an_address_another_login_holds(self, client, db):
+    def test_staff_may_point_a_member_at_an_address_another_login_holds(
+        self, client, db
+    ):
+        """Also inverted by #473, and for a reason worth stating.
+
+        The 409 this used to assert was login uniqueness, enforced because the
+        write landed on ``users.email``. It no longer does, and the mailing
+        address is deliberately not unique: a minor and their guardian share
+        one inbox. Composing that household is a staff action, so this seat is
+        allowed to create the collision and the member's own seat is not
+        (``test_persons_email_split.py``). Neither login moves either way.
+        """
         admin = _create_admin(db)
         user, member = _create_member_user(db, "mine@examplee6e3b1.com")
-        _create_member_user(db, "theirs@examplee6e3b1.com")
+        other, _ = _create_member_user(db, "theirs@examplee6e3b1.com")
         client.cookies.update(_auth_cookie(admin))
 
         response = client.put(
             f"/api/v1/members/{member.id}",
             json={"email": "theirs@examplee6e3b1.com"},
         )
-        assert response.status_code == 409
+        assert response.status_code == 200
         db.refresh(user)
+        db.refresh(other)
+        assert member.person.email == "theirs@examplee6e3b1.com"
         assert user.email == "mine@examplee6e3b1.com"
-        assert member.person.email == "mine@examplee6e3b1.com"
+        assert other.email == "theirs@examplee6e3b1.com"
 
     def test_update_email_cannot_clear_a_login_address(self, client, db):
         admin = _create_admin(db)

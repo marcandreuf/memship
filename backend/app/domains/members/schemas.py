@@ -120,15 +120,24 @@ class CommunicationPreferences(BaseModel):
 class MemberSelfUpdate(BaseModel):
     """The fields a member may write on their own record.
 
-    Deliberately excludes ``email`` (identity, and it would desynchronise the
-    Person row from ``User.email``), ``membership_type_id`` (it sets the
-    recurring fee and unlocks restricted activities), ``guardian_party_id`` and
+    ``email`` is **the mailing address**, and it is here since #473. It used to
+    be excluded as identity, which was true while one address was both the
+    address the club writes to and the address the account signs in with. The
+    login address is now ``users.email`` alone and has no write path at all, so
+    what is left on this record is a contact detail, and a member who mistyped
+    it at registration can fix it without staff. What a self-service write may
+    not do is take an address another party already receives mail at: the rule
+    and the reason are in ``persons.service.change_person_email``.
+
+    Deliberately still excludes ``membership_type_id`` (it sets the recurring
+    fee and unlocks restricted activities), ``guardian_party_id`` and
     ``internal_notes`` (admin-only). ``MemberUpdate`` adds those back for
     callers holding ``members.write``.
     """
 
     first_name: NonBlank(100) | None = None
     last_name: NonBlank(100) | None = None
+    email: Email | None = None
     date_of_birth: date | None = None
     gender: str | None = Field(default=None, max_length=20)
     national_id: str | None = Field(default=None, max_length=20)
@@ -149,7 +158,6 @@ class MemberSelfUpdate(BaseModel):
 
 
 class MemberUpdate(MemberSelfUpdate):
-    email: Email | None = None
     membership_type_id: int | None = None
     guardian_party_id: int | None = None
     internal_notes: str | None = Field(default=None, max_length=2000)

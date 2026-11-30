@@ -9,7 +9,7 @@ from app.db.session import get_db
 from app.domains.auth.models import User
 from app.domains.members.schemas import PersonResponse
 from app.domains.persons.gender import require_offered_gender
-from app.domains.persons.service import EmailTaken, change_person_email
+from app.domains.persons.service import MailAddressInUse, change_person_email
 
 router = APIRouter(prefix="/persons", tags=["persons"])
 
@@ -47,25 +47,23 @@ def update_person(
     if "gender" in data:
         require_offered_gender(db, data["gender"], person.gender)
 
-    # The address also lives on the User row, and login reads it from there, so
-    # it cannot go through the loop below (#636). Same routing as the member
-    # update endpoint.
+    # The mailing address is a contact row with a trigger behind it, not a
+    # column on this model, so it cannot go through the loop below. Same
+    # routing as the member update endpoint (#636, #473).
     if "email" in data:
-        # And the same restriction. ``MemberSelfUpdate`` excludes ``email``
-        # deliberately, because it is the address the account signs in with, so
-        # the member update endpoint answers 403 for a self-service caller.
-        # This endpoint allowed it, which made it a way around that rule; while
-        # the write landed only on the party row the login was protected by
-        # accident, and routing it through ``change_person_email`` would
-        # otherwise have handed a member their own login address (#636).
-        if not user_has(current_user, "members.write"):
-            raise HTTPException(
-                status_code=403,
-                detail="Not editable on your own record: email",
-            )
+        # Open to the member since #473: this is the address the club writes
+        # to, not the one the account signs in with, and the login no longer
+        # has a write path anywhere. It was staff-only between #637 and here,
+        # which was right while one address did both jobs. ``self_service``
+        # carries the one restriction that remains; the rule is in the service.
         try:
-            change_person_email(db, person, data["email"])
-        except EmailTaken as e:
+            change_person_email(
+                db,
+                person,
+                data["email"],
+                self_service=not user_has(current_user, "members.write"),
+            )
+        except MailAddressInUse as e:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
