@@ -1,5 +1,5 @@
 <!-- source: README.md -->
-<!-- source-hash: 2ddc41591b91 -->
+<!-- source-hash: 553dc18f3ba7 -->
 # Memship
 
 🌐 [English](README.md) | [Español](README.es.md) | **Català**
@@ -149,7 +149,6 @@ Memship segueix el [versionat semàntic](https://semver.org/) i **els números d
 
 Prioritzat, encara sense versió. Cada element esdevé un llançament versionat quan es publica, i el llançament pren el següent número semàntic per ordre. Cada element té una incidència amb el seu resum i les idees actuals, consulta les [incidències amb l'etiqueta `roadmap`](https://github.com/marcandreuf/memship/labels/roadmap).
 
-- **Invitacions d'usuaris**, convidar un nou superadministrador, administrador del club o soci indicant la seva adreça de correu i el seu rol; la persona tria el seu propi nom i contrasenya. S'envien per correu quan el correu està configurat, i com a enllaç copiable quan no ho està, de manera que una instal·lació acabada de crear pugui afegir un segon administrador sense accés per consola
 - **Còpies de seguretat**, descarregar una còpia completa des de l'àrea d'administració, amb la base de dades i els fitxers pujats, i una restauració documentada i provada
 - **Convocatòries**, convocatòries formals d'Assemblea General amb confirmació del soci mitjançant token
 - **Biblioteca de documents**, estatuts, actes, formularis amb visibilitat per grup
@@ -169,6 +168,7 @@ Les variacions complexes es construeixen sota demanda, quan una implementació r
 - Tipus de membresia amb grups, quotes i restriccions d'edat
 - Suport per a tutors i menors d'edat
 - Control d'accés per rols: superadministrador, administrador de l'organització, soci
+- Invitacions per adreça de correu i rol, amb enllaç copiable quan no hi ha correu configurat; qui accepta tria el seu propi nom i contrasenya
 - Configuració de l'organització amb marca (color, pujada de logotip), adreça, dades bancàries (IBAN/BIC), sèries de facturació
 - Gestió d'informació de contacte del soci (telèfon, correu electrònic, amb tipus de contacte)
 - Dades bancàries del soci (IBAN/BIC) per a domiciliació bancària SEPA

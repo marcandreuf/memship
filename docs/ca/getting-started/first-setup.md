@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/first-setup.md -->
-<!-- source-hash: 8d263d302d8b -->
+<!-- source-hash: 2fb465828f87 -->
 
 # Configuració inicial
 
@@ -70,18 +70,30 @@ superadministrador des de **Configuració → Rols**. Mira
 
 ### Un segon superadministrador
 
-Un sol superadministrador és un punt únic de fallada: si aquella persona se'n va, l'única manera de
-tornar a entrar és l'accés al shell del servidor. Promou-ne un segon aviat.
+Un sol superadministrador és un punt únic de fallada: si aquella persona se'n va o es queda sense
+accés, l'únic remei que queda és
+[recuperar-lo des de la màquina](#recuperar-la-contrasenya-del-superadministrador), que exigeix
+accés al shell del servidor. El millor és afegir-ne un segon aviat, des de la mateixa
+aplicació.
 
-Ho fa un superadministrador des de **Configuració → Comptes**: tria el compte i marca **Super
-Admin**. Només un superadministrador veu aquesta casella activada; per a qualsevol altra persona
-està desactivada i marcada com a exclusiva del superadministrador, perquè un compte no pot atorgar
-un rol que no té. Memship també es nega a retirar l'últim superadministrador, així que no pots
-deixar la instància sense accés degradant-te a tu mateix.
+**Convida'l** des de **Configuració → Invitacions**: indica una adreça de correu, tria **Super
+Admin** i envia. Qui accepta tria el seu propi nom i la seva contrasenya, així que tu no generes
+ni transmets cap credencial. La invitació s'envia per correu quan
+l'[enviament de correu](../self-hosting/email.md) està configurat, i la pantalla mostra sempre
+l'enllaç d'acceptació amb un botó per copiar-lo, que és el que fa servir una instal·lació acabada
+de fer i encara sense SMTP. L'enllaç caduca al cap de set dies i serveix un sol cop; un enllaç que
+has copiat també l'has vist, així que dona'l a aquella persona i a ningú més, igual que faries amb
+una contrasenya temporal.
 
-Primer cal que el compte existeixi. Avui això vol dir que la persona s'ha registrat ella mateixa
-(quan el registre públic està activat) o que l'ha creada l'ordre de posada en marxa: encara no hi
-ha cap flux de "convidar un usuari" des de l'administració.
+**Promou'l** des de **Configuració → Comptes** quan la persona ja té compte: tria el compte i
+marca **Super Admin**. Només un superadministrador veu aquesta casella activada; per a qualsevol
+altra persona està desactivada i marcada com a exclusiva del superadministrador, perquè un compte
+no pot atorgar un rol que no té. Memship també es nega a retirar l'últim superadministrador, així
+que no pots deixar la instància sense accés degradant-te a tu mateix.
+
+Convidar continua disponible encara que l'interruptor **Rols personalitzats** estigui desactivat,
+que és el que amaga les pestanyes Rols i Comptes del costat. Mira
+[Rols i permisos](../reference/roles-and-permissions.md).
 
 ## Recuperar la contrasenya del superadministrador
 

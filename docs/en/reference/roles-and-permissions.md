@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: 04225cb0bc8c -->
+<!-- source-hash: 1525057ad804 -->
 
 # Roles and permissions
 
@@ -35,6 +35,43 @@ and the last one cannot be removed.
 The **Custom roles** switch in **Settings → Roles** shows or hides role authoring and the
 **Accounts** tab. It is on in a new installation. Turning it off does not turn permissions off:
 every account stays limited to those of its roles.
+
+## Invitations
+
+In **Settings → Invitations**, anyone holding the *Manage accounts* permission (`users.write`)
+invites a new account with **an email address and a role, nothing else**. The person accepting
+chooses their own first name, last name and password, so no credential is ever generated, sent
+or seen.
+
+Who may invite whom is the same rule as assigning a role: the **Super Admin** role is conferred
+only by a superadmin, and nobody can confer permissions they do not hold. So a superadmin
+invites superadmins and administrators, and an administrator invites members and any narrower
+role they hold.
+
+**Two ways to deliver it.** The invitation is emailed when
+[outgoing mail](../self-hosting/email.md) is configured, and the accept link is always shown
+with a copy button, the screen saying whether it was also emailed. That is deliberate: the
+installation most in need of a second administrator is the one set up an hour ago with no SMTP
+yet, and requiring email there would leave shell access as the only route. A copied link has
+also been seen and can end up in a chat history, so it is shared the way a temporary password
+would be: with that person and nobody else.
+
+The link **expires in 7 days and works once**. **Resend** issues a new link and the previous
+one stops working; **Revoke** withdraws an invitation that is still pending. An unknown,
+expired, revoked or already-used link gives the same answer, so trying one reveals nothing.
+
+Accepting creates an **active member with a member number**, without passing through the
+approval queue, because an administrator already chose that person and their role, and the
+address counts as verified because following a link sent to it proves the mailbox is theirs.
+
+If the address **already belongs to a verified account**, the invitation is refused and names
+that account: that person can already sign in, so what is wanted is a role change in
+**Settings → Accounts**. If it belongs to an **unverified account**, an abandoned sign-up, that
+account is deleted and the invitation goes ahead.
+
+Invitations do **not** depend on the **Custom roles** switch, unlike the Roles and Accounts tabs
+beside them: turning it off must never remove the only way to add a second superadmin from
+inside the app.
 
 ## Notes
 

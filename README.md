@@ -146,7 +146,6 @@ Memship follows [semantic versioning](https://semver.org/), and **version number
 
 Priority-ordered, not yet versioned. Each becomes a versioned release when it ships, and the release claims the next semver number in order. Each item has an issue carrying its summary and current thinking, see the [`roadmap` issues](https://github.com/marcandreuf/memship/labels/roadmap).
 
-- **User invitations**, invite a new super admin, club admin or member by email address and role; they set their own name and password. Sent by email where email is configured, and as a copyable link where it is not, so a freshly installed instance can add a second administrator without shell access
 - **Data backups**, download a full backup from the admin area, covering the database and the uploaded files, with a documented and tested restore
 - **Convocations**, formal General Assembly calls with token-based member RSVP
 - **Document library**, statutes, minutes, forms with per-group visibility
@@ -166,6 +165,7 @@ Complex variations are built on demand, when a real deployment needs them: GoCar
 - Membership types with groups, pricing, and age restrictions
 - Guardian/minor support
 - Role-based access: super admin, org admin, member
+- Invitations by email address and role, with a copyable link where no email is configured; the invitee sets their own name and password
 - Organization settings with branding (color, logo upload), address, banking (IBAN/BIC), invoice series
 - Member contact info management (phone, email, with contact types)
 - Member bank details (IBAN/BIC) for SEPA direct debit
