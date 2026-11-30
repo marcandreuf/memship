@@ -86,6 +86,21 @@ pnpm test:parallel               # Full suite against whatever is on :3000
 pnpm cypress:run --spec 'cypress/e2e/auth/login.cy.ts'   # Single spec
 ```
 
+**No workflow runs this suite, deliberately, and none is to be added.** The e2e
+suite runs on a maintainer's machine before a merge and before a release, never
+in CI. There is not enough infrastructure to carry runs that need a full backend
+stack, a reseed and a frontend production build, so the missing job is a standing
+decision rather than a gap: **do not propose adding one, do not file an issue
+asking for one, and do not add an `e2e` filter to `ci.yml` to prepare for one.**
+Issue #648 asked for exactly this and is closed; it stays the specification to
+implement if the capacity ever exists.
+
+What this costs is real and was accepted with eyes open: a change can break the
+whole suite with every check on the pull request green, and twice it has (#629,
+#632). The compensation is the practice, not a workflow. **Run the suite locally
+before merging anything that touches `backend/`, `frontend/` or `e2e/`**, and
+again before tagging.
+
 **Run the full suite against a production build.** `next dev` compiles each
 route on first request; with 4 workers sharing one dev server that stall pushes
 navigations past their timeouts, so specs fail — or pass only on retry — and

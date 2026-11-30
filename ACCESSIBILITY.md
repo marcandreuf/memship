@@ -48,10 +48,10 @@ code, and nothing currently checks whether an edit broke them.
 
 ## Contributor expectations
 
-There is no automated accessibility gate. CI runs backend pytest, lint, and the Cypress E2E
-suite; it does **not** run axe-core, pa11y, Lighthouse or any equivalent, and none of those
-are project dependencies. So the expectations below are human ones, and the review is a human
-reading the PR.
+There is no automated accessibility gate. CI runs backend pytest and lint, and the Cypress
+E2E suite runs on a maintainer's machine rather than in CI; nothing runs axe-core, pa11y,
+Lighthouse or any equivalent, and none of those are project dependencies. So the
+expectations below are human ones, and the review is a human reading the PR.
 
 For any change to the frontend:
 
