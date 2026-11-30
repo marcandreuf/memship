@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/first-setup.md -->
-<!-- source-hash: 8d263d302d8b -->
+<!-- source-hash: 2fb465828f87 -->
 
 # Configuración inicial
 
@@ -71,18 +71,29 @@ facturación) desde **Configuración → Roles**. Ver
 
 ### Un segundo superadministrador
 
-Un único superadministrador es un punto único de fallo: si esa persona se va, la única forma de
-volver a entrar es con acceso a la shell del servidor. Asciende a un segundo cuanto antes.
+Un único superadministrador es un punto único de fallo: si esa persona se va o se queda sin
+acceso, el único remedio que queda es
+[recuperarlo desde la máquina](#recuperar-la-contraseña-del-superadministrador), que exige
+acceso a la shell del servidor. Añade un segundo cuanto antes, desde la propia aplicación.
 
-Lo hace un superadministrador desde **Configuración → Cuentas**: elige la cuenta y marca
-**Super Admin**. Solo un superadministrador ve esa casilla activada; para cualquier otra persona
-está desactivada y marcada como exclusiva del superadministrador, porque una cuenta no puede
-otorgar un rol que no tiene. Memship se niega además a retirar el último superadministrador, así
-que no puedes dejar la instancia sin acceso degradándote a ti mismo.
+**Para invitarlo**, ve a **Configuración → Invitaciones**: indica una dirección de correo,
+elige **Super Admin** y envía. Quien acepta elige su propio nombre y su contraseña, así que tú no
+generas ni transmites ninguna credencial. La invitación se envía por correo cuando el
+[envío de correo](../self-hosting/email.md) está configurado, y la pantalla muestra siempre el
+enlace de aceptación con un botón para copiarlo, que es lo que usa una instalación recién hecha
+y todavía sin SMTP. El enlace caduca en siete días y sirve una sola vez; un enlace que has
+copiado también lo has visto, así que entrégalo a esa persona y a nadie más, igual que harías
+con una contraseña temporal.
 
-La cuenta tiene que existir antes. Hoy eso significa que la persona se registró por su cuenta
-(cuando el registro público está activado) o que la creó la orden de configuración: todavía no hay
-un flujo de "invitar a un usuario" desde la administración.
+**Para ascender a quien ya tiene cuenta**, ve a **Configuración → Cuentas**: elige la cuenta y
+marca **Super Admin**. Solo un superadministrador ve esa casilla activada; para
+cualquier otra persona está desactivada y marcada como exclusiva del superadministrador, porque
+una cuenta no puede otorgar un rol que no tiene. Memship se niega además a retirar el último
+superadministrador, así que no puedes dejar la instancia sin acceso degradándote a ti mismo.
+
+Invitar sigue disponible aunque el interruptor **Roles personalizados** esté desactivado, que es
+lo que oculta las pestañas Roles y Cuentas que están al lado. Ver
+[Roles y permisos](../reference/roles-and-permissions.md).
 
 ## Recuperar la contraseña del superadministrador
 

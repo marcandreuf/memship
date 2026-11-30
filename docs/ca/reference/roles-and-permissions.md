@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: 04225cb0bc8c -->
+<!-- source-hash: 1525057ad804 -->
 
 # Rols i permisos
 
@@ -34,6 +34,44 @@ assignar un rol amb més permisos dels que té, només un superadministrador ass
 L'interruptor **Rols personalitzats** de **Configuració → Rols** mostra o amaga la creació de rols
 i la pestanya **Comptes**. Està activat en una instal·lació nova. Desactivar-lo no desactiva els
 permisos: cada compte continua limitat als dels seus rols.
+
+## Invitacions
+
+A **Configuració → Invitacions**, qui tingui el permís *Gestionar comptes* (`users.write`)
+convida un compte nou indicant **una adreça de correu i un rol, res més**. Qui accepta tria el
+seu propi nom, els seus cognoms i la seva contrasenya, de manera que no es genera, s'envia ni es
+veu cap credencial.
+
+Qui pot convidar qui és la mateixa regla que assignar un rol: el rol **Super Admin** només
+l'atorga un superadministrador, i ningú no pot atorgar permisos que no té. Així, un
+superadministrador convida superadministradors i administradors, i un administrador convida socis
+i qualsevol rol més restringit que tingui.
+
+**Dues maneres de fer-la arribar.** La invitació s'envia per correu quan el
+[correu sortint](../self-hosting/email.md) està configurat, i l'enllaç d'acceptació es mostra
+sempre amb un botó per copiar-lo, indicant la pantalla si a més s'ha enviat per correu. És
+deliberat: la instal·lació que més necessita un segon administrador és la que es va posar en
+marxa fa una hora i encara no té SMTP, i exigir-hi correu deixaria l'accés per consola com a
+única via. Un enllaç copiat també s'ha vist i pot acabar en un historial de xat, així que es
+comparteix com es compartiria una contrasenya temporal: amb aquella persona i amb ningú més.
+
+L'enllaç **caduca al cap de 7 dies i serveix un sol cop**. **Reenviar** emet un enllaç nou i
+l'anterior deixa de funcionar; **Revocar** retira una invitació que continuï pendent. Un enllaç
+desconegut, caducat, revocat o ja utilitzat dona la mateixa resposta, així que provar-ne un no
+revela res.
+
+En acceptar es crea un **soci actiu amb número de soci**, sense passar per la cua d'aprovacions,
+perquè un administrador ja va triar aquella persona i el seu rol, i l'adreça compta com a
+verificada perquè seguir un enllaç enviat a ella demostra que la bústia és seva.
+
+Si l'adreça **ja pertany a un compte verificat**, la invitació es rebutja anomenant aquell
+compte: aquella persona ja pot entrar, així que el que es busca és un canvi de rol a
+**Configuració → Comptes**. Si pertany a un **compte sense verificar**, un registre abandonat,
+aquell compte s'elimina i la invitació continua endavant.
+
+Les invitacions **no** depenen de l'interruptor **Rols personalitzats**, a diferència de les
+pestanyes Rols i Comptes del costat: desactivar-lo no ha de treure mai l'única manera d'afegir un
+segon superadministrador des de l'aplicació.
 
 ## Notes
 

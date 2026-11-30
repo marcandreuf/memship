@@ -65,18 +65,26 @@ admin from **Settings → Roles**. See
 
 ### A second super admin
 
-One super admin is a single point of failure: if that person leaves, the only way back in is
-shell access to the server. Promote a second one early.
+One super admin is a single point of failure: if that person leaves or gets locked out, the
+only remedy left is [recovery from the host](#recovering-the-super-admin-password), which
+needs shell access to the server. Add a second one early, from the app.
 
-A super admin does it from **Settings → Accounts**: pick the account and tick **Super Admin**.
-Only a super admin sees that box enabled, for anyone else it is disabled and labelled as
-super-admin-only, because an account cannot grant a role it does not hold. Memship also
-refuses to remove the last super admin, so you cannot lock the instance out by demoting
-yourself.
+**Invite them** from **Settings → Invitations**: give an email address, choose **Super Admin**,
+and send. The person accepting picks their own name and password, so you never generate or
+transmit a credential. The invitation is emailed when
+[email delivery](../self-hosting/email.md) is configured, and the screen always shows the
+accept link with a copy button, which is what a fresh install with no SMTP yet uses. The link
+expires in seven days and works once; a link you have copied you have also seen, so hand it to
+that person and nobody else, as you would a temporary password.
 
-The account has to exist first. Today that means the person either signed up themselves
-(when public registration is on) or was created by the setup command, there is no
-admin-side "invite a user" flow yet.
+**Promote them** from **Settings → Accounts** when the person already has an account: pick it
+and tick **Super Admin**. Only a super admin sees that box enabled, for anyone else it is
+disabled and labelled as super-admin-only, because an account cannot grant a role it does not
+hold. Memship also refuses to remove the last super admin, so you cannot lock the instance out
+by demoting yourself.
+
+Inviting stays available even with the **Custom roles** switch off, which hides the Roles and
+Accounts tabs beside it. See [Roles and permissions](../reference/roles-and-permissions.md).
 
 ## Recovering the super admin password
 

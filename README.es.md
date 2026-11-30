@@ -1,5 +1,5 @@
 <!-- source: README.md -->
-<!-- source-hash: 2ddc41591b91 -->
+<!-- source-hash: 553dc18f3ba7 -->
 # Memship
 
 🌐 [English](README.md) | **Español** | [Català](README.ca.md)
@@ -149,7 +149,6 @@ Memship sigue el [versionado semántico](https://semver.org/) y **los números d
 
 Priorizado, aún sin versión. Cada elemento se convierte en un lanzamiento versionado cuando se publica, y el lanzamiento toma el siguiente número semántico por orden. Cada elemento tiene una incidencia con su resumen y las ideas actuales, consulta las [incidencias con la etiqueta `roadmap`](https://github.com/marcandreuf/memship/labels/roadmap).
 
-- **Invitaciones de usuarios**, invitar a un nuevo superadministrador, administrador del club o socio indicando su dirección de correo y su rol; la persona elige su propio nombre y contraseña. Se envían por correo cuando el correo está configurado, y como enlace copiable cuando no lo está, de modo que una instalación recién creada pueda añadir un segundo administrador sin acceso por consola
 - **Copias de seguridad**, descargar una copia completa desde el área de administración, con la base de datos y los archivos subidos, y una restauración documentada y probada
 - **Convocatorias**, convocatorias formales de Asamblea General con confirmación del socio mediante token
 - **Biblioteca de documentos**, estatutos, actas, formularios con visibilidad por grupo
@@ -169,6 +168,7 @@ Las variaciones complejas se construyen bajo demanda, cuando una implementación
 - Tipos de membresía con grupos, precios y restricciones por edad
 - Soporte de tutores y menores de edad
 - Control de acceso por roles: super admin, admin de organización, socio
+- Invitaciones por dirección de correo y rol, con enlace copiable cuando no hay correo configurado; quien acepta elige su propio nombre y contraseña
 - Configuración de la organización con imagen de marca (color corporativo, subida de logotipo), dirección, datos bancarios (IBAN/BIC) y series de facturación
 - Gestión de datos de contacto del socio (teléfono, email, con tipos de contacto)
 - Datos bancarios del socio (IBAN/BIC) para domiciliación bancaria SEPA

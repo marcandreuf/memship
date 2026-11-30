@@ -34,6 +34,45 @@ El interruptor **Roles personalizados** de **Configuración → Roles** muestra 
 roles y la pestaña **Cuentas**. Está activado en una instalación nueva. Desactivarlo no
 desactiva los permisos: cada cuenta sigue limitada a los de sus roles.
 
+## Invitaciones
+
+En **Configuración → Invitaciones**, quien tenga el permiso *Gestionar cuentas*
+(`users.write`) invita a una cuenta nueva indicando **una dirección de correo y un rol, nada
+más**. Quien acepta elige su propio nombre, apellidos y contraseña, así que no se genera, se
+envía ni se ve ninguna credencial.
+
+Quién puede invitar a quién es la misma regla que asignar un rol: el rol **Super Admin** solo lo
+otorga un superadministrador, y nadie puede otorgar permisos que no tiene. Así, un
+superadministrador invita a superadministradores y a administradores, y un administrador invita a
+socios y a cualquier rol más restringido que tenga.
+
+**Dos formas de hacerla llegar.** La invitación se envía por correo cuando el
+[correo saliente](../self-hosting/email.md) está configurado, y el enlace de aceptación se
+muestra siempre con un botón para copiarlo, indicando la pantalla si además se ha enviado por
+correo. Es deliberado: la instalación que más necesita un segundo administrador es la que se
+puso en marcha hace una hora y aún no tiene SMTP, y exigir correo ahí dejaría el acceso por
+consola como única vía. Un enlace copiado también se ha visto y puede acabar en un historial de
+chat, así que se comparte como se compartiría una contraseña temporal: con esa persona y con
+nadie más.
+
+El enlace **caduca en 7 días y sirve una sola vez**. **Reenviar** emite un enlace nuevo y el
+anterior deja de funcionar; **Revocar** retira una invitación que siga pendiente. Un enlace
+desconocido, caducado, revocado o ya usado da la misma respuesta, así que probar uno no revela
+nada.
+
+Al aceptar se crea un **socio activo con número de socio**, sin pasar por la cola de
+aprobaciones, porque un administrador ya eligió a esa persona y su rol, y la dirección cuenta
+como verificada porque seguir un enlace enviado a ella demuestra que el buzón es suyo.
+
+Si la dirección **ya pertenece a una cuenta verificada**, la invitación se rechaza nombrando esa
+cuenta: esa persona ya puede entrar, así que lo que se busca es un cambio de rol en
+**Configuración → Cuentas**. Si pertenece a una **cuenta sin verificar**, un registro abandonado,
+esa cuenta se elimina y la invitación sigue adelante.
+
+Las invitaciones **no** dependen del interruptor **Roles personalizados**, a diferencia de las
+pestañas Roles y Cuentas que están al lado: desactivarlo nunca debe quitar la única forma de
+añadir un segundo superadministrador desde la aplicación.
+
 ## Notas
 
 - El acceso a algunas áreas depende además de que la función esté **activada** en la
