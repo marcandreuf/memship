@@ -1,0 +1,13 @@
+{% extends "_base.html" %}
+{% import "_components.html" as c with context %}
+
+{% block preheader %}T'han convidat a gestionar {{ org }}.{% endblock %}
+
+{% block content %}
+<h1 style="{{ s.h1 }}">T'han convidat a {{ org }}</h1>
+<p style="{{ s.p }}">Algú amb permisos d'administració t'ha convidat a unir-te a {{ org }} amb el rol de <strong>{{ role_name }}</strong>.</p>
+<p style="{{ s.p }}">Per acceptar, tria el teu nom i una contrasenya:</p>
+{{ c.button(accept_url, "Acceptar la invitació") }}
+<p style="{{ s.note }}">Aquest enllaç caduca en {{ ttl_days }} dies i només es pot fer servir una vegada.</p>
+<p style="{{ s.note_last }}">Si no esperaves aquesta invitació, pots ignorar aquest correu: no es crearà cap compte.</p>
+{% endblock %}

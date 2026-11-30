@@ -56,8 +56,20 @@ def _auth_cookie(user):
 
 class TestCatalog:
     def test_mandatory_is_exactly_the_account_access_templates(self):
+        """Pinned so that promoting a template to mandatory is a decision.
+
+        ``invitation`` joined them with #63 and belongs for the same reason the
+        other three do: resolution defaults to **off**, so on any other tier a
+        fresh install's very first invitation would be silently suppressed, and
+        that install is precisely the one with no second administrator yet.
+        """
         assert MANDATORY == frozenset(
-            {"verification", "password_reset", "registration_existing_account"}
+            {
+                "verification",
+                "password_reset",
+                "registration_existing_account",
+                "invitation",
+            }
         )
 
     def test_every_key_is_unique_and_has_a_group(self):

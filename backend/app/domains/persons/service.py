@@ -209,7 +209,12 @@ class UnverifiedAccountHasHistory(Exception):
     """
 
 
-def discard_unverified_account(db: Session, user: User) -> None:
+def discard_unverified_account(
+    db: Session,
+    user: User,
+    *,
+    reason: str = "unverified account replaced by a provider-verified sign-in",
+) -> None:
     """Delete the party behind an unverified account, so its address is free.
 
     The **party**, not the ``users`` row. The abandoned registration created a
@@ -219,9 +224,15 @@ def discard_unverified_account(db: Session, user: User) -> None:
     contacts, addresses, bank accounts, the member record — cascades with it.
 
     Called from the SSO callback when a provider-verified sign-in claims the
-    address (#644), and from the scheduled sweep for the accounts nobody ever
-    comes back for (#645). One implementation, because two copies of a rule
-    about these rows is exactly how #98 became #636.
+    address (#644), from the scheduled sweep for the accounts nobody ever comes
+    back for (#645), and from ``issue_invitation`` when an admin invites an
+    address an abandoned sign-up is sitting on (#63). One implementation,
+    because two copies of a rule about these rows is exactly how #98 became
+    #636.
+
+    ``reason`` is what the audit entry records, and it is the only thing that
+    differs between those three callers. It defaults to the SSO wording so the
+    two older callers read unchanged.
 
     The audit entry is written before the delete and deliberately carries no
     ``user_id``: there is no acting user in a provider callback, and the column
@@ -249,7 +260,7 @@ def discard_unverified_account(db: Session, user: User) -> None:
             old_values={
                 "email": user.email,
                 "user_id": user.id,
-                "reason": "unverified account replaced by a provider-verified sign-in",
+                "reason": reason,
             },
         )
     )

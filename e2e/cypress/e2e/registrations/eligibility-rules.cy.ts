@@ -17,6 +17,8 @@
 //   New Year's Gala 2027      — registration not yet open
 //   Yoga Workshop             — no restrictions, open registration
 
+const API = Cypress.env("API_URL") || "http://localhost:8003/api/v1";
+
 const PASSWORD = "TestMember1!";
 
 /**
@@ -152,10 +154,26 @@ describe("8. Eligibility Rules — Duplicate Registration", () => {
     cy.visit("/en/my-activities");
     cy.get("a[href*='/activities/']").should("have.length.greaterThan", 0);
 
-    // A confirmed seat, not the newest: another spec may be holding a pending
-    // one for this member at the same moment, and that shows "Payment pending".
-    cy.contains("a[href*='/activities/']", /confirmed/i).first().click();
-    cy.url().should("match", /\/activities\/\d+/);
+    // The seat is chosen from the member's own registrations rather than by
+    // scanning the rendered list, and that is the fix for a real failure.
+    //
+    // Picking "the first confirmed card on the page" assumed the seeded
+    // confirmed seats were still on it. The pay-to-confirm specs register this
+    // same shared member on activities they create, so under the right worker
+    // scheduling the list is topped by their pending seats and the seeded
+    // confirmed ones are pushed out of view — the spec then found no
+    // confirmed card and failed all three attempts, while passing alone on a
+    // fresh database. Same shape as the page-20 flake #461 fixed in 8.2.
+    //
+    // Selecting the row first and navigating straight to it is correct under
+    // any scheduling and whatever else the member has been registered to.
+    cy.request(`${API}/members/me/registrations?per_page=100`).then((r) => {
+      const confirmed = r.body.items.find(
+        (reg: { status: string }) => reg.status === "confirmed",
+      );
+      expect(confirmed, "the seeded member holds a confirmed seat").to.exist;
+      cy.visit(`/en/activities/${confirmed.activity_id}`);
+    });
 
     cy.contains(/confirmed|waitlisted|registered/i).should("be.visible");
   });

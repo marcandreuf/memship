@@ -277,5 +277,38 @@
         }
       }
     }
+  },
+  "invitations": {
+    "tab": "Invitaciones",
+    "title": "Invitaciones enviadas",
+    "description": "Quién ha sido invitado, con qué rol y en qué estado está su invitación.",
+    "empty": "Todavía no has invitado a nadie.",
+    "invite": "Invitar",
+    "inviteDescription": "Indica una dirección y un rol. La persona elegirá su nombre y su contraseña al aceptar.",
+    "status": "Estado",
+    "expires": "Caduca",
+    "resend": "Reenviar",
+    "revoke": "Anular",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "sent": "Invitación enviada a {email}",
+    "createdNotSent": "Invitación creada. Copia el enlace para enviárselo tú.",
+    "failed": "No se ha podido completar la operación",
+    "linkTitle": "Enlace de invitación para {email}",
+    "alsoEmailed": "También se ha enviado por correo electrónico.",
+    "notEmailed": "No hay correo configurado, así que este enlace es la única forma de enviarla.",
+    "linkWarning": "Caduca en 7 días y solo puede usarse una vez. Quien tenga el enlace puede crear la cuenta, así que compártelo solo con esa persona.",
+    "accept": "Aceptar la invitación",
+    "acceptDescription": "Te han invitado a unirte como {role}. La cuenta se creará con la dirección {email}.",
+    "accepted": "Cuenta creada",
+    "acceptedDescription": "Ya puedes iniciar sesión con tu dirección de correo y la contraseña que acabas de elegir.",
+    "acceptError": "No se ha podido aceptar la invitación",
+    "linkDead": "Este enlace de invitación no es válido, ha caducado o ya se ha usado.",
+    "statuses": {
+      "pending": "Pendiente",
+      "accepted": "Aceptada",
+      "revoked": "Anulada",
+      "expired": "Caducada"
+    }
   }
 }

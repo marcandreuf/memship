@@ -10,10 +10,17 @@ Three tiers, mirroring how much freedom the organization has:
   activate an account, ``password_reset`` the only recovery path, and
   ``registration_existing_account`` the only thing an owner hears when someone
   tries to sign up as them — which is also the only reason ``/register`` can
-  answer a known address the same way it answers an unknown one (#102). None can
-  be switched off: ``is_enabled`` short-circuits to ``True`` and the API rejects
-  an attempt to disable one. A member-level opt-out must not apply to these
-  either (they rest on contract, not consent).
+  answer a known address the same way it answers an unknown one (#102), and
+  ``invitation`` the only in-app way to onboard a second administrator (#63).
+  None can be switched off: ``is_enabled`` short-circuits to ``True`` and the
+  API rejects an attempt to disable one. A member-level opt-out must not apply
+  to these either (they rest on contract, not consent).
+
+  ``invitation`` is mandatory for the reason stated two paragraphs down rather
+  than by analogy: resolution defaults to **off**, so on any other tier a fresh
+  install's very first invitation would be silently suppressed. That install is
+  precisely the one that needs it, and a request reporting success while the
+  mail is dropped is the failure #40 was filed about.
 - ``operational`` — the member gained or lost something and has no other signal
   (a seat opened, the club cancelled their booking, a receipt was issued). The
   UI warns before switching one off.
@@ -54,6 +61,7 @@ CATALOG: tuple[TemplateSpec, ...] = (
     TemplateSpec("verification", "auth", "mandatory"),
     TemplateSpec("password_reset", "auth", "mandatory"),
     TemplateSpec("registration_existing_account", "auth", "mandatory"),
+    TemplateSpec("invitation", "auth", "mandatory"),
     TemplateSpec("registration_approved", "members", "operational"),
     TemplateSpec("registration_rejected", "members", "optional"),
     TemplateSpec("registration_confirmed", "activities", "optional"),
