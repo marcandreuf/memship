@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: 746142b3f4a0 -->
+<!-- source-hash: cc2fe85a76e9 -->
 
 # Resolución de problemas
 
@@ -139,7 +139,7 @@ docker compose restart api
 ```
 
 Cuando la instancia vuelva a estar en marcha, resuelve el duplicado como es debido en
-**Configuración → Cuentas**, donde puedes ver las dos cuentas y desactivar o cambiar la dirección
+**Configuración → Cuentas**, donde puedes ver las dos cuentas y bloquear o cambiar la dirección
 de la que no quieras. Hacerlo ahí y no en SQL hace que el cambio quede auditado.
 
 Si el informe nombra más cuentas de las que puedes resolver rápido, ten en cuenta que la instancia
@@ -257,6 +257,44 @@ cuando sepas que las cuentas son auténticas y que el problema era el correo; us
 en una cuando no estés seguro.
 
 La orden no envía nada nunca: es para el caso en que lo que está roto es el envío.
+
+### Un socio dice que no puede entrar y la contraseña es correcta
+
+Comprueba si la cuenta está bloqueada. Una cuenta bloqueada se rechaza con el mismo «Correo o
+contraseña incorrectos» que recibe cualquiera, y es deliberado: decirle a quien está en el
+formulario que la cuenta está bloqueada también le dice a cualquier otro que esa dirección está
+registrada. Visto desde fuera, una cuenta bloqueada es indistinguible de una contraseña olvidada.
+
+Un administrador ve el bloqueo, y su motivo, en **Configuración, Cuentas**, y puede desbloquearla
+ahí mismo. Desde el servidor:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account --list
+```
+
+Eso lista todas las cuentas bloqueadas con su motivo y la fecha del bloqueo.
+
+### Bloquear o desbloquear un super administrador
+
+La cuenta de un super administrador no se puede bloquear ni desbloquear desde la interfaz web, ni
+siquiera por otro super administrador. Se hace desde el servidor:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account \
+  --email super@example.org --lock --reason "Relevo de la junta" --yes
+docker compose exec -T api python -m app.cli.lock_account --email super@example.org --unlock
+```
+
+El razonamiento es el mismo que en el restablecimiento de contraseña de arriba: el acceso por shell
+a la máquina que ejecuta la instancia es la única credencial que memship no puede conceder ni
+revocar, y ahí es donde debe estar la autoridad sobre la cuenta que es dueña de la instancia. Un
+administrador normal con el permiso de cuentas puede bloquear a otros socios, que es el caso
+habitual, y no puede llegar a un super administrador.
+
+El motivo es obligatorio para bloquear, y solo lo ven los administradores, nunca la persona
+bloqueada. `--yes` es obligatorio cuando el objetivo es un super administrador, y el comando avisa
+antes si es el último sin bloquear, porque después nadie podrá administrar la instancia desde un
+navegador hasta que lo desbloquees aquí.
 
 ### `SECRET_KEY` sigue con el valor de ejemplo
 

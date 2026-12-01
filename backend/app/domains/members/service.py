@@ -6,6 +6,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.core.search import match_words
+from app.domains.auth.accounts import apply_lock, is_super_admin
+from app.domains.auth.models import User
 from app.domains.members.models import Member, MembershipType
 from app.domains.organizations.models import OrganizationSettings
 from app.domains.persons.models import Party, Person
@@ -304,8 +306,14 @@ def approve_registration(
     return member
 
 
-def reject_registration(db: Session, member: Member, reason: str | None = None) -> Member:
-    """Reject a pending self-registration and disable the linked login."""
+def reject_registration(
+    db: Session,
+    member: Member,
+    reason: str | None = None,
+    *,
+    actor: User | None = None,
+) -> Member:
+    """Reject a pending self-registration and lock the linked login."""
     if member.status != "pending":
         raise ValueError(f"Only pending registrations can be rejected (is '{member.status}')")
 
@@ -314,8 +322,29 @@ def reject_registration(db: Session, member: Member, reason: str | None = None) 
     member.status_changed_at = datetime.now(timezone.utc)
     member.is_active = False
 
-    if member.user is not None:
-        member.user.is_active = False
+    # The lock is the only account switch (#518), and it is written in one place
+    # so the endpoint and the host CLI cannot drift from this. A rejected signup
+    # is not an administrator's disciplinary lock, so the reason says what it is;
+    # the staff member's own wording is on the member row, where the rejection
+    # email reads it from.
+    #
+    # **A super admin's login is left alone**, and this is an authorization
+    # check, not tidiness. `PUT /users/{id}/lock` refuses that target to every
+    # caller precisely so the lock on the account owning the instance can only
+    # be set from the host. This path is guarded by `members.approve`, not
+    # `users.write`, so without the clause below a holder of the lesser
+    # permission could lock a super admin by rejecting their registration. The
+    # state needed is contrived, a pending applicant who was granted
+    # super_admin, but "contrived" is not "unreachable", and the rejection still
+    # goes through: the member is cancelled, only the login survives.
+    if member.user is not None and not is_super_admin(member.user):
+        apply_lock(
+            db,
+            member.user,
+            locked=True,
+            reason="Self-registration rejected",
+            actor=actor,
+        )
 
     db.flush()
     return member

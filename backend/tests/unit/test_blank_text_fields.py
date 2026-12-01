@@ -74,10 +74,22 @@ def test_a_required_text_field_refuses_whitespace(model, name, adapter):
 
 # Optional fields of a partial update. A required field (a full-replace PUT,
 # like the organization address) refuses null by its type already.
+#
+# "Partial update" is the premise, not just the name: the test below asserts
+# ``model_validate({})`` succeeds, which only means anything when *every* field
+# is optional and omission therefore means "keep what is stored". A schema whose
+# name ends in Update but which carries a required field is a command rather
+# than a patch — ``UserLockUpdate`` is the one such schema, where ``is_locked``
+# says which way to set the switch and ``locked_reason`` accompanies it — and
+# the empty body it is handed here is not a case it has. Its own null handling
+# is asserted where the rule lives, in ``test_roles_api.py``: a reason is
+# required to lock and refused on an unlock.
 UPDATE_FIELDS = [
     (model, name, adapter)
     for model, name, adapter in FIELDS
-    if model.__name__.endswith("Update") and not model.model_fields[name].is_required()
+    if model.__name__.endswith("Update")
+    and not model.model_fields[name].is_required()
+    and not any(i.is_required() for i in model.model_fields.values())
 ]
 
 

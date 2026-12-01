@@ -32,7 +32,6 @@ def _make_user(db, email, role="member", with_member=True):
         email=email,
         password_hash=hash_password("password123"),
         role=role,
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -63,7 +62,6 @@ def _member_with_member_id(db, email, member_id):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     member = Member(id=member_id, party_id=person.party_id, status="active")
@@ -86,7 +84,6 @@ def _member_with_party_id(db, email, party_id):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.add(Member(party_id=party_id, status="active"))

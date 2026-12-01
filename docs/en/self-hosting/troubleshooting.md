@@ -131,8 +131,8 @@ docker compose restart api
 ```
 
 Once the instance is back, sort the duplicate out properly in **Settings → Accounts**, where you
-can see both accounts and deactivate or re-address the one you do not want. Doing it there rather
-than in SQL means the change is audited.
+can see both accounts and lock or re-address the one you do not want. Doing it there rather than in
+SQL means the change is audited.
 
 If the report names more accounts than you can work through quickly, note that the instance stays
 down throughout, the check runs after the stack has been replaced. Moving it earlier is
@@ -245,6 +245,43 @@ That confirms addresses **without anyone proving they own them**, which is why i
 one at a time when you are not sure.
 
 The command never sends anything, it is for the case where sending is what is broken.
+
+### A member says they cannot sign in and the password is right
+
+Check whether the account is locked. A locked account is refused with the same "Invalid email or
+password" everyone else gets, deliberately: telling the person at the sign-in form that an account
+is locked also tells anyone else that the address is registered. So a locked account looks exactly
+like a forgotten password from the outside.
+
+An administrator sees the lock, and the reason for it, in **Settings, Accounts**, and can unlock it
+there. From the host:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account --list
+```
+
+That lists every locked account with its reason and the time it was locked.
+
+### Locking or unlocking a super admin
+
+A super admin's account cannot be locked or unlocked through the web interface by anyone, including
+another super admin. It is done from the host:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account \
+  --email super@example.org --lock --reason "Handover to the new committee" --yes
+docker compose exec -T api python -m app.cli.lock_account --email super@example.org --unlock
+```
+
+This is the same reasoning as the password reset above: shell access to the machine running the
+instance is the one credential memship can neither grant nor revoke, so that is where authority
+over the account that owns the instance belongs. An ordinary administrator holding the accounts
+permission can lock other members, which is the common case, and cannot reach a super admin.
+
+A reason is required to lock, and it is shown to administrators only, never to the person locked
+out. `--yes` is required when the target is a super admin, and the command warns first if it is the
+last unlocked one, because afterwards nobody can administer the instance through a browser until
+you unlock it here.
 
 ### `SECRET_KEY` is still the example value
 

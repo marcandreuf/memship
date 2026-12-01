@@ -20,7 +20,6 @@ def _create_user(db, role="admin", suffix=""):
         email=f"reg-{role}{suffix}@examplee6e3b1.com",
         password_hash=hash_password("password123"),
         role=role,
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -40,7 +39,6 @@ def _create_member_with_user(db, suffix="", status="active", membership_type_id=
         email=f"member-reg{suffix}@examplee6e3b1.com",
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.flush()

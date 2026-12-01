@@ -59,7 +59,7 @@ def _admin(db, email):
     user = User(
         party_id=person.party_id, email=email,
         password_hash=hash_password("password123"), role="admin",
-        is_active=True, email_verified=True,
+        email_verified=True,
     )
     db.add(user)
     db.flush()
@@ -74,7 +74,7 @@ def _applicant_with_login(db, membership_type, email, *, verified):
     user = User(
         party_id=person.party_id, email=email,
         password_hash=hash_password("password123"), role="member",
-        is_active=True, email_verified=verified,
+        email_verified=verified,
     )
     db.add(user)
     db.flush()

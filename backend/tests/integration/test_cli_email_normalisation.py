@@ -122,7 +122,6 @@ class TestTheUnattendedInstall:
             party_id=person.party_id,
             email="plain@examplee6e3b1.com",
             password_hash="untouched",
-            is_active=True,
         )
         db.add(member)
         db.flush()
@@ -155,7 +154,7 @@ class TestTheModelValidators:
         person = Person(first_name="W", last_name="V", email=written)
         db.add(person)
         db.flush()
-        user = User(party_id=person.party_id, email=written, password_hash="x", is_active=True)
+        user = User(party_id=person.party_id, email=written, password_hash="x")
         db.add(user)
         db.flush()
 
@@ -185,7 +184,7 @@ class TestTheModelValidators:
         person = Person(first_name="I", last_name="D", email="sso@example.com")
         db.add(person)
         db.flush()
-        user = User(party_id=person.party_id, email="sso@example.com", is_active=True)
+        user = User(party_id=person.party_id, email="sso@example.com")
         db.add(user)
         db.flush()
 

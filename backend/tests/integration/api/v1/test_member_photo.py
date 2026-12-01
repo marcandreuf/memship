@@ -23,7 +23,6 @@ def _create_member_user(db, email="photo-member@examplee6e3b1.com"):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.flush()

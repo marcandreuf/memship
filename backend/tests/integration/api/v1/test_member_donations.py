@@ -72,7 +72,6 @@ def _member_user(db, suffix, *, status="active"):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.flush()

@@ -64,11 +64,11 @@ def _usable_user(db: Session, user_id: int, payload: dict) -> User | None:
     """The account a valid token may act as, or None.
 
     Both dependencies resolve the token through this one query so the rules
-    cannot drift: `get_optional_user` used to filter on `is_active` alone and
-    kept serving a locked account's files after every other route had shut it
-    out (#254). A locked account is simply not found — it needs no telling that
-    it is locked, and the login endpoint already says so where that is useful.
-    The column is nullable, so NULL must read as "not locked".
+    cannot drift: `get_optional_user` once filtered on a different flag than the
+    rest of the app and kept serving a locked account's files after every other
+    route had shut it out (#254). A locked account is simply not found, and it
+    needs no telling that it is locked: since the two switches collapsed into
+    one, no route tells it, the login endpoint included.
 
     A token issued before ``sessions_valid_from`` is refused the same way. The
     signature and expiry only say the token was ours and is not yet stale; a
@@ -78,7 +78,7 @@ def _usable_user(db: Session, user_id: int, payload: dict) -> User | None:
     """
     user = (
         db.query(User)
-        .filter(User.id == user_id, User.is_active == True, User.is_locked.isnot(True))
+        .filter(User.id == user_id, User.is_locked.is_(False))
         .first()
     )
     if user is None or user.sessions_valid_from is None:

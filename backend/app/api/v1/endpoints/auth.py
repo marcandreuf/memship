@@ -127,12 +127,6 @@ def login(
             detail="Invalid email or password",
         )
 
-    if user.is_locked:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is locked",
-        )
-
     # Proving the password is not proving the address. Without this, anyone could
     # register with a mailbox they do not own and hold a working session on it —
     # which is what /register already refuses to do by not issuing a cookie of its
@@ -496,7 +490,6 @@ def get_me(
             RoleSummary(id=r.id, slug=r.slug, name=r.name) for r in current_user.roles
         ],
         permissions=sorted(resolve_permissions(current_user)),
-        is_active=current_user.is_active,
         # The API's person id is the party id from ADR 0003 on; equal values
         # for every row that predates the remodel.
         party_id=current_user.party_id,
@@ -671,8 +664,9 @@ async def oauth_callback(
     except UnverifiedAccountHasHistory:
         return RedirectResponse(_frontend_url("/login", error="sso_account_conflict"))
 
-    if not user.is_active:
-        return RedirectResponse(_frontend_url("/login", error="account_disabled"))
+    # Unlike the password path, this one still names the reason. The provider
+    # has already authenticated the person for this address, so saying the
+    # account is locked discloses nothing an enumerator could not already know.
     if user.is_locked:
         return RedirectResponse(_frontend_url("/login", error="account_locked"))
 

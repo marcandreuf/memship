@@ -93,7 +93,7 @@ def _user(db, role="super_admin", email=None):
     db.flush()
     user = User(
         party_id=person.party_id, email=email,
-        password_hash=hash_password("password123"), role=role, is_active=True,
+        password_hash=hash_password("password123"), role=role,
         email_verified=True,
     )
     db.add(user)
@@ -454,7 +454,7 @@ def _unverified_account(db, email):
     db.flush()
     user = User(
         party_id=person.party_id, email=email,
-        password_hash=hash_password("password123"), role="member", is_active=True,
+        password_hash=hash_password("password123"), role="member",
         email_verified=False,
     )
     db.add(user)

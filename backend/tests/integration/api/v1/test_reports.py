@@ -27,7 +27,6 @@ def _admin(db, suffix):
         email=f"admin-rep-{suffix}@examplee6e3b1.com",
         password_hash=hash_password("password123"),
         role="admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -47,7 +46,6 @@ def _member(db, suffix, *, status="active", joined_at=None, status_changed_at=No
             email=f"m-rep-{suffix}@examplee6e3b1.com",
             password_hash=hash_password("password123"),
             role="member",
-            is_active=True,
         )
         db.add(role_user)
         db.flush()

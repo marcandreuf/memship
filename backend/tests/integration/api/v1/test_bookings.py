@@ -47,7 +47,7 @@ def _user(db, role="admin", email=None):
     db.flush()
     user = User(
         party_id=person.party_id, email=email,
-        password_hash=hash_password("password123"), role=role, is_active=True,
+        password_hash=hash_password("password123"), role=role,
     )
     db.add(user)
     db.flush()
@@ -60,7 +60,7 @@ def _member_user(db, email, membership_type=None):
     db.flush()
     user = User(
         party_id=person.party_id, email=email,
-        password_hash=hash_password("password123"), role="member", is_active=True,
+        password_hash=hash_password("password123"), role="member",
     )
     db.add(user)
     db.flush()

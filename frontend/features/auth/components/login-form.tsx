@@ -37,7 +37,8 @@ const SSO_ERROR_KEYS: Record<string, string> = {
   sso_email_unsupported: "auth.ssoEmailUnsupported",
   registration_closed: "auth.ssoRegistrationClosed",
   sso_account_conflict: "auth.ssoAccountConflict",
-  account_disabled: "auth.ssoAccountDisabled",
+  // `account_disabled` went with the deactivation flag in #518. One account
+  // switch, one code.
   account_locked: "auth.ssoAccountLocked",
 };
 

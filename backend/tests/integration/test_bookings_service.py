@@ -84,7 +84,7 @@ def _user(db, i=0):
     db.flush()
     user = User(
         party_id=person.party_id, email=f"u{i}@t.com",
-        password_hash=hash_password("x"), role="admin", is_active=True,
+        password_hash=hash_password("x"), role="admin",
     )
     db.add(user)
     db.flush()

@@ -8,6 +8,7 @@ from app.core.db_utils import get_or_404
 from app.core.permissions import CATALOG
 from app.db.session import get_db
 from app.domains.auth import roles as role_service
+from app.domains.auth.accounts import apply_lock, is_super_admin
 from app.domains.auth.models import Role, User
 from app.domains.auth.schemas import (
     PermissionRead,
@@ -15,8 +16,8 @@ from app.domains.auth.schemas import (
     RoleRead,
     RoleSummary,
     RoleUpdate,
-    UserActiveUpdate,
     UserListItem,
+    UserLockUpdate,
     UserRolesUpdate,
 )
 from app.domains.organizations.models import OrganizationSettings
@@ -229,16 +230,58 @@ def replace_user_roles(
     return _user_item(user)
 
 
-@users_router.put("/{user_id}/active", response_model=UserListItem)
-def set_user_active(
+@users_router.put("/{user_id}/lock", response_model=UserListItem)
+def set_user_locked(
     user_id: int,
-    data: UserActiveUpdate,
+    data: UserLockUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("users.write")),
 ):
+    """Lock or unlock an account, the one account switch (#518).
+
+    Two refusals, and neither is a count of anything:
+
+    **A super admin's lock is not settable here, by anyone.** Not by an ordinary
+    admin holding ``users.write``, not by another super admin. It is set from the
+    host with ``python -m app.cli.lock_account``, so the authority over the
+    account that owns the instance is shell access to the machine running it,
+    which is the one credential the product can neither grant nor revoke. This is
+    the same reasoning that makes ``request_password_reset`` refuse a super admin:
+    the account holds ``RESERVED_KEYS``, so anything that stands in for it stands
+    in for owning the instance.
+
+    It is why no last-super-admin count appears below. The defect ``#518`` was
+    filed over, an ordinary admin deactivating the only super admin and locking
+    the club out of its own instance, is closed by the target being out of reach
+    rather than by counting who is left. The refusal is symmetric: unlocking a
+    super admin is barred too, or an ordinary admin could undo the host
+    operator's lock.
+
+    **Nobody locks themselves.** An account control whose first use can be to
+    lock out the person holding it is a foot-gun, and an ordinary admin who did
+    it would need a super admin to undo it.
+    """
     require_custom_roles_enabled(db)
     user = get_or_404(db, User, user_id)
-    user.is_active = data.is_active
+
+    if is_super_admin(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "super_admin_lock_requires_host"},
+        )
+    if user.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "self_lock_refused"},
+        )
+
+    apply_lock(
+        db,
+        user,
+        locked=data.is_locked,
+        reason=data.locked_reason,
+        actor=current_user,
+    )
     db.commit()
     db.refresh(user)
     return _user_item(user)
@@ -250,6 +293,9 @@ def _user_item(user: User) -> UserListItem:
         email=user.email,
         first_name=user.person.first_name if user.person else "",
         last_name=user.person.last_name if user.person else "",
-        is_active=bool(user.is_active),
+        is_locked=bool(user.is_locked),
+        locked_at=user.locked_at,
+        locked_reason=user.locked_reason,
         roles=[RoleSummary(id=r.id, slug=r.slug, name=r.name) for r in user.roles],
+        lock_requires_host=is_super_admin(user),
     )

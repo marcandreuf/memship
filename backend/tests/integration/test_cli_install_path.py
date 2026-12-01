@@ -330,8 +330,8 @@ class TestItFailsLoudly:
             ).scalar_one()
             conn.execute(
                 sa.text(
-                    "INSERT INTO users (party_id, email, password_hash, is_active) "
-                    "VALUES (:p, 'plain.member@example.org', 'untouched', true)"
+                    "INSERT INTO users (party_id, email, password_hash) "
+                    "VALUES (:p, 'plain.member@example.org', 'untouched')"
                 ),
                 {"p": person_id},
             )

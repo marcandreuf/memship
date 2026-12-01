@@ -26,15 +26,19 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         Index("idx_users_party_id", "party_id"),
-        # One ACTIVE login per party. Partial so a deactivated duplicate from
-        # the repoint migration keeps its party_id as history (ADR 0003).
+        # One UNLOCKED login per party. Partial so a locked duplicate from the
+        # repoint migration keeps its party_id as history (ADR 0003). The
+        # predicate is the inverse of the one it replaced, and the migration
+        # that swapped them had to make `NOT is_locked` select exactly the rows
+        # the old predicate did — including the NULL ones it silently excluded,
+        # which is why the backfill keys on `IS NOT TRUE`.
         Index(
-            "uq_users_one_active_per_party",
+            "uq_users_one_unlocked_per_party",
             "party_id",
             unique=True,
-            postgresql_where="is_active",
+            postgresql_where="NOT is_locked",
         ),
-        Index("idx_users_is_active", "is_active"),
+        Index("idx_users_is_locked", "is_locked"),
         # The column is unique already; this is the same invariant for the
         # normalised form, so a mixed-case duplicate cannot be inserted around
         # the application's normalisation (#191). Declared here so an
@@ -66,14 +70,20 @@ class User(Base):
     reset_token_expires_at = Column(DateTime(timezone=True))
     verification_token = Column(String(255))
     verification_token_expires_at = Column(DateTime(timezone=True))
-    is_active = Column(Boolean, default=True)
     # A session token issued before this instant is refused, whatever its own
     # expiry says. Set when the password is reset, so the sessions a stolen or
     # shared password opened die with it — a JWT is otherwise valid until it
     # expires and `/auth/refresh` lets an active one slide forever.
     sessions_valid_from = Column(DateTime(timezone=True))
-    is_locked = Column(Boolean, default=False)
+    # The one account switch. NOT NULL with a server default, unlike the column
+    # it replaced: a switch that can be NULL is a tri-state, and every reader
+    # had to write `.isnot(True)` to cope with it.
+    is_locked = Column(
+        Boolean, nullable=False, server_default=text("false"), default=False
+    )
     locked_at = Column(DateTime(timezone=True))
+    # Mandatory when an administrator sets the lock. Also written by the system,
+    # for the locks `reject_registration` and the collapse migration create.
     locked_reason = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(

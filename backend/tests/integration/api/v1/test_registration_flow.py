@@ -80,7 +80,6 @@ def _create_user(db, email, role="member", status="active", password="password12
         email=email,
         password_hash=hash_password(password),
         role=role,
-        is_active=True,
         email_verified=True,
     )
     db.add(user)
@@ -560,6 +559,38 @@ class TestAdminApproval:
 
         assert response.status_code == 400
 
+    def test_reject_leaves_a_super_admins_login_alone(self, client, db):
+        """An authorization check, not tidiness.
+
+        ``PUT /users/{id}/lock`` refuses a super admin to every caller, so the
+        lock on the account that owns the instance can only be set from the
+        host. This path is guarded by ``members.approve``, a lesser permission,
+        and it also writes the lock. Without the clause in
+        ``reject_registration`` a holder of ``members.approve`` could lock a
+        super admin out by rejecting their registration.
+
+        The state is contrived, a pending applicant who was granted
+        super_admin, but contrived is not unreachable. The rejection still goes
+        through; only the login survives.
+        """
+        _create_user(db, email="approver@examplee6e3b1.com", role="admin")
+        super_user, pending = _create_user(
+            db, email="pending-super@examplee6e3b1.com", role="super_admin",
+            status="pending",
+        )
+        _login(client, "approver@examplee6e3b1.com")
+
+        response = client.post(
+            f"/api/v1/members/{pending.id}/reject", json={"reason": "Not eligible"}
+        )
+
+        assert response.status_code == 200
+        db.refresh(pending)
+        db.refresh(super_user)
+        assert pending.status == "cancelled"
+        assert super_user.is_locked is False
+        assert super_user.locked_reason is None
+
     def test_reject_cancels_member_and_disables_login(self, client, db):
         _create_user(db, email="admin@examplee6e3b1.com", role="admin")
         rejected_user, pending = _create_user(db, email="pending@examplee6e3b1.com", status="pending")
@@ -575,7 +606,12 @@ class TestAdminApproval:
         assert pending.status == "cancelled"
         assert pending.status_reason == "Not eligible"
         assert pending.member_number is None
-        assert rejected_user.is_active is False
+        # The rejection locks the login, with a reason saying what it was: the
+        # lock is the only account switch since #518, and the staff member's own
+        # wording stays on the member row above.
+        assert rejected_user.is_locked is True
+        assert rejected_user.locked_reason == "Self-registration rejected"
+        assert rejected_user.locked_at is not None
 
     def test_approve_requires_admin(self, client, db):
         _create_user(db, email="member@examplee6e3b1.com")

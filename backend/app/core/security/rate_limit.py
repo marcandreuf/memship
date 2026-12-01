@@ -3,7 +3,9 @@
 `POST /auth/login` accepted unlimited attempts, and `User.is_locked` — read in
 three places — was written by no code path at all, so nothing anywhere slowed a
 password guess down. The same held for the two endpoints that send mail to an
-arbitrary address on an anonymous request.
+arbitrary address on an anonymous request. (#518 has since given the lock a
+write path, which does not change the reasoning below: a throttle that expires
+is still the right answer to guessing, and a lock is still the wrong one.)
 
 **Counters live in Redis**, which the stack already runs for Celery, so every
 API process shares one window. They were in-process until #210: correct while
@@ -23,7 +25,9 @@ Deliberately *not* done: flipping `users.is_locked` after N failures. That
 column is the administrator's own switch, with `locked_reason` next to it, and
 writing it from failed logins hands any anonymous caller a way to lock a named
 member out permanently by guessing at their address. A window that expires on
-its own bounds the same guessing without the denial-of-service.
+its own bounds the same guessing without the denial-of-service. Since #518 the
+reason is mandatory and the lock writes an audit row naming who set it, so a
+throttle writing it would also have to invent both.
 """
 
 import logging

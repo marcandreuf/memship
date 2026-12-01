@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.schema_types import Email, NonBlank, refuse_null
 
@@ -48,7 +48,6 @@ class UserResponse(BaseModel):
     email: str
     roles: list[RoleSummary] = []
     permissions: list[str] = []
-    is_active: bool
     party_id: int
     first_name: str
     last_name: str
@@ -150,8 +149,31 @@ class UserRolesUpdate(BaseModel):
     role_ids: list[int]
 
 
-class UserActiveUpdate(BaseModel):
-    is_active: bool
+class UserLockUpdate(BaseModel):
+    """Set or clear the one account switch (#518).
+
+    The reason is **mandatory when locking**: a lock with no reason is the state
+    the issue complains about, a control whose effect is visible and whose cause
+    is not. It is **refused when unlocking**, rather than accepted and dropped,
+    because silently ignoring a field the caller supplied is the defect `#387`
+    is about, and this schema is no place to add a new instance of it.
+
+    ``extra="forbid"`` for the same reason: a misspelled field name answers 400
+    instead of 200-and-nothing-happened.
+    """
+
+    model_config = {"extra": "forbid"}
+
+    is_locked: bool
+    locked_reason: NonBlank(500) | None = None
+
+    @model_validator(mode="after")
+    def _reason_belongs_with_the_lock(self):
+        if self.is_locked and not self.locked_reason:
+            raise ValueError("locked_reason is required when locking an account")
+        if not self.is_locked and self.locked_reason:
+            raise ValueError("locked_reason has no meaning when unlocking an account")
+        return self
 
 
 class UserListItem(BaseModel):
@@ -159,8 +181,16 @@ class UserListItem(BaseModel):
     email: str
     first_name: str
     last_name: str
-    is_active: bool
+    is_locked: bool
+    # Only an administrator reads these. The person locked out is never told the
+    # reason, or even that a lock is why they cannot sign in.
+    locked_at: datetime | None = None
+    locked_reason: str | None = None
     roles: list[RoleSummary]
+    # True when this account cannot be locked through the API whatever the
+    # caller holds, so the Accounts tab can render the control as unavailable
+    # instead of offering a click that always answers 403.
+    lock_requires_host: bool = False
 
 
 class InvitationCreate(BaseModel):

@@ -55,7 +55,6 @@ def account(db):
         party_id=person.party_id,
         email="throttle@examplee6e3b1.com",
         password_hash=hash_password(PASSWORD),
-        is_active=True,
         email_verified=True,
     )
     db.add(user)
@@ -71,7 +70,6 @@ def _make_user(db, email):
         party_id=person.party_id,
         email=email,
         password_hash=hash_password(PASSWORD),
-        is_active=True,
         email_verified=True,
     )
     db.add(user)

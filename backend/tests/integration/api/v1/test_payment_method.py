@@ -40,7 +40,7 @@ def _setup(db, iban=None, payment_method=None):
     user = User(
         party_id=person.party_id, email="pm-member@examplee6e3b1.com",
         password_hash=hash_password("password123"),
-        role="member", is_active=True,
+        role="member",
     )
     db.add(user)
     db.flush()
@@ -198,7 +198,7 @@ class TestPaymentMethodAuth:
         user = User(
             party_id=person.party_id, email="pm-admin@examplee6e3b1.com",
             password_hash=hash_password("password123"),
-            role="admin", is_active=True,
+            role="admin",
         )
         db.add(user)
         db.commit()

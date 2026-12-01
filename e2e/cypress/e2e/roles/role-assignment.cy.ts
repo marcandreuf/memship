@@ -72,22 +72,12 @@ describe("Roles — assignment", { tags: ["@roles"] }, () => {
       .should("not.exist");
   });
 
-  it("deactivates and reactivates an account", () => {
-    cy.get('[data-testid="user-search"]').type(TEST_ACCOUNTS.roleAssignmentTarget.email);
-    cy.get(`[data-testid="user-row-${TEST_ACCOUNTS.roleAssignmentTarget.email}"]`)
-      .find("button[role='switch']")
-      .click();
-    cy.get(`[data-testid="user-row-${TEST_ACCOUNTS.roleAssignmentTarget.email}"]`)
-      .find("button[role='switch']")
-      .should("have.attr", "data-state", "unchecked");
-
-    cy.get(`[data-testid="user-row-${TEST_ACCOUNTS.roleAssignmentTarget.email}"]`)
-      .find("button[role='switch']")
-      .click();
-    cy.get(`[data-testid="user-row-${TEST_ACCOUNTS.roleAssignmentTarget.email}"]`)
-      .find("button[role='switch']")
-      .should("have.attr", "data-state", "checked");
-  });
+  // The deactivate/reactivate test that was here is now `account-lock.cy.ts`.
+  // #518 collapsed the two account switches into one, so the bare toggle this
+  // clicked is a lock action with a mandatory reason, and it belongs beside the
+  // assertions about what a locked account can and cannot do. It also moved off
+  // `roleAssignmentTarget`: a lock stops that account signing in, so the spec
+  // got an account of its own, for the reason #185 gave this one one.
 
   it("offers no way to create an account", () => {
     // Accounts come from the registration form or SSO; the screen assigns

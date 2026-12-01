@@ -73,6 +73,31 @@ Las invitaciones **no** dependen del interruptor **Roles personalizados**, a dif
 pestañas Roles y Cuentas que están al lado: desactivarlo nunca debe quitar la única forma de
 añadir un segundo superadministrador desde la aplicación.
 
+## Bloquear una cuenta
+
+En **Configuración → Cuentas** se bloquea y desbloquea el acceso de una cuenta. El bloqueo exige
+un **motivo**, que solo ven los administradores.
+
+A quien está bloqueado no se le dice nada. Al intentar entrar recibe el mismo «Correo o
+contraseña incorrectos» que recibiría con la contraseña equivocada, y no se le muestra el motivo.
+Es deliberado: decirle a quien está en el formulario que la cuenta está bloqueada también le diría
+a cualquier otro que esa dirección está registrada.
+
+**La cuenta de un superadministrador no se puede bloquear desde la aplicación**, ni por un
+administrador ni por otro superadministrador. Se hace desde la máquina que sirve la instancia:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account \
+  --email super@example.org --lock --reason "Relevo de la junta" --yes
+```
+
+Así, la autoridad sobre la cuenta que es dueña de la instancia es el acceso por shell al servidor,
+la única credencial que memship no puede conceder ni revocar. Es el mismo criterio por el que un
+superadministrador no puede restablecer su contraseña por correo. En la lista de cuentas, esas
+filas lo indican en lugar de ofrecer un botón que siempre fallaría.
+
+Nadie puede bloquear su propia cuenta.
+
 ## Notas
 
 - El acceso a algunas áreas depende además de que la función esté **activada** en la

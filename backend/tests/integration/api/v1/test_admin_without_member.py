@@ -71,7 +71,7 @@ def operator(db):
     db.flush()
     user = User(
         party_id=person.party_id, email="ops@examplee6e3b1.com",
-        password_hash=hash_password("password123"), role="super_admin", is_active=True,
+        password_hash=hash_password("password123"), role="super_admin",
     )
     db.add(user)
     db.flush()
@@ -85,7 +85,7 @@ def club_admin(db):
     db.flush()
     user = User(
         party_id=person.party_id, email="ca@examplee6e3b1.com",
-        password_hash=hash_password("password123"), role="admin", is_active=True,
+        password_hash=hash_password("password123"), role="admin",
     )
     db.add(user)
     db.flush()
@@ -100,7 +100,7 @@ def joiner(db, membership_type):
     db.flush()
     user = User(
         party_id=person.party_id, email="joiner@examplee6e3b1.com",
-        password_hash=hash_password("password123"), role="member", is_active=True,
+        password_hash=hash_password("password123"), role="member",
     )
     db.add(user)
     db.flush()

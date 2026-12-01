@@ -11,7 +11,7 @@ def _user(db, email, role="member"):
     person = Person(first_name="Role", last_name="Tester", email=email)
     db.add(person)
     db.flush()
-    user = User(party_id=person.party_id, email=email, password_hash="x", role=role, is_active=True)
+    user = User(party_id=person.party_id, email=email, password_hash="x", role=role)
     db.add(user)
     db.flush()
     return user

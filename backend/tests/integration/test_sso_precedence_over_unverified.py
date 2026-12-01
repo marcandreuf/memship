@@ -85,7 +85,7 @@ def _self_registration(db, membership_type, email, *, verified):
     user = User(
         party_id=person.party_id, email=email,
         password_hash=hash_password("password123"), role="member",
-        is_active=True, email_verified=verified,
+        email_verified=verified,
     )
     db.add(user)
     db.flush()

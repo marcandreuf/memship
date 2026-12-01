@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: 746142b3f4a0 -->
+<!-- source-hash: cc2fe85a76e9 -->
 
 # Resolució de problemes
 
@@ -140,7 +140,7 @@ docker compose restart api
 ```
 
 Un cop la instància torni a funcionar, resol el duplicat com cal a **Configuració → Comptes**, on
-veus els dos comptes i pots desactivar o canviar l'adreça del que no vols. Fer-ho allà i no en SQL
+veus els dos comptes i pots bloquejar o canviar l'adreça del que no vols. Fer-ho allà i no en SQL
 vol dir que el canvi queda auditat.
 
 Si l'informe esmenta més comptes dels que pots resoldre ràpidament, tingues en compte que la
@@ -260,6 +260,44 @@ Fes-ho servir quan sàpigues que els comptes són legítims i el problema era el
 `--email`, d'un en un, quan no n'estiguis segur.
 
 L'ordre no envia mai res, és per al cas en què el que està trencat és l'enviament.
+
+### Un soci diu que no pot entrar i la contrasenya és correcta
+
+Comprova si el compte està bloquejat. Un compte bloquejat es rebutja amb el mateix «Correu o
+contrasenya incorrectes» que rep qualsevol altre, i és deliberat: dir a qui és al formulari que el
+compte està bloquejat també diu a qualsevol altre que aquella adreça està registrada. Vist des de
+fora, un compte bloquejat és indistingible d'una contrasenya oblidada.
+
+Un administrador veu el bloqueig, i el seu motiu, a **Configuració, Comptes**, i el pot
+desbloquejar allà mateix. Des del servidor:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account --list
+```
+
+Això llista tots els comptes bloquejats amb el seu motiu i la data del bloqueig.
+
+### Bloquejar o desbloquejar un super administrador
+
+El compte d'un super administrador no es pot bloquejar ni desbloquejar des de la interfície web, ni
+tan sols per un altre super administrador. Es fa des del servidor:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account \
+  --email super@example.org --lock --reason "Relleu de la junta" --yes
+docker compose exec -T api python -m app.cli.lock_account --email super@example.org --unlock
+```
+
+El raonament és el mateix que al restabliment de contrasenya de més amunt: l'accés per shell a la
+màquina que executa la instància és l'única credencial que memship no pot concedir ni revocar, i
+és on ha de ser l'autoritat sobre el compte que és propietari de la instància. Un administrador
+normal amb el permís de comptes pot bloquejar altres socis, que és el cas habitual, i no pot
+arribar a un super administrador.
+
+El motiu és obligatori per bloquejar, i només el veuen els administradors, mai la persona
+bloquejada. `--yes` és obligatori quan l'objectiu és un super administrador, i l'ordre avisa abans
+si és l'últim sense bloquejar, perquè després ningú no podrà administrar la instància des d'un
+navegador fins que el desbloquegis aquí.
 
 ### `SECRET_KEY` encara té el valor d'exemple
 

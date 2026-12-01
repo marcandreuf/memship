@@ -174,7 +174,32 @@ worker publishes for the length of its spec, as the #591 pay-to-confirm specs do
 pushed it to page 2. Publishing one extra activity reproduced it every time; the spec
 now opens the list filtered by name.
 
-**Current size, measured 2026-11-23: 58 spec files, 348 tests**, after #603 added
+**Current size, measured 2026-12-01: 62 spec files, 373 tests**, after #518 added
+`roles/account-lock.cy.ts`. One clean `test:parallel:prod` run on the final code:
+7:11, 7:15 and 7:33 on the pool workers and 4:36 on the pinned one, **373/373
+with no screenshots**.
+
+**The figure above had drifted before that run**, and the drift is worth more than
+the number. It read 58 files and 348 tests from 2026-11-23, and the previous
+session's journal said 59 and 368; the tree held 61 files before #518 added one.
+So specs landed without anyone re-measuring, twice. If this paragraph disagrees
+with `find cypress/e2e -name '*.cy.ts' | wc -l`, trust the find and fix the
+paragraph: a count nobody re-takes is how the pinned worker's cost stops being
+checked, which is the only reason these numbers are recorded at all.
+
+Two runs that day failed before this one and neither was flakiness. The first
+failed on a test added in #518 that asserted the host-only lock hint on the super
+admin's own row while signed in **as** that super admin, where the self-lock rule
+matches first and renders nothing; it is now signed in as an ordinary admin,
+which is the caller the rule exists to stop. The second failed on
+`registrations/eligibility-rules.cy.ts` 8.5, which is the fourth flake above one
+step further in: choosing a *confirmed* registration is not enough, because the
+pay-to-confirm specs cancel the activity they built in their `after` hook, and
+`cancelActivity` is a status change rather than a delete, so the row survives as
+confirmed while the activity stops being one a member may open. It now takes the
+first confirmed seat whose activity still answers.
+
+Previous measurement, 2026-11-23: 58 spec files, 348 tests, after #603 added
 `bookings/pay-to-confirm.cy.ts` and `bookings/pay-to-confirm-flows.cy.ts`. Two full
 `test:parallel:prod` runs that day. The first, at 57 files and 337 tests: 6:52, 8:35
 and 8:52 on the pool workers and 3:09 on the pinned one; it left one screenshot, the
@@ -182,9 +207,14 @@ fourth flake above, which was fixed rather than re-run. The second, on the final
 code: 6:50, 8:52 and 11:18 on the pool and 3:19 pinned, **348/348 with no
 screenshots**.
 
-The pool is no longer balanced: its slowest worker went from about seven minutes on
-2026-11-20 to over eleven, while the fastest stayed near seven, so the suite's wall
-clock is now set by how the specs fall to the threads rather than by their total.
+The pool was not balanced that day: its slowest worker went from about seven minutes
+on 2026-11-20 to over eleven, while the fastest stayed near seven, so the suite's
+wall clock was set by how the specs fell to the threads rather than by their total.
+**That did not persist.** The 2026-12-01 run came back at 7:11, 7:15 and 7:33, a
+spread of 22 seconds over 25 more tests, so the eleven-minute worker was one
+scheduling and not a trend. Worth knowing before anyone tunes the thread count off
+a single run: the spread between identical runs has been wide enough to swallow the
+difference every time it has been measured.
 The pinned worker is still far inside the pool, nowhere near becoming the critical
 path, which is the number that decides whether the pinning is still free.
 

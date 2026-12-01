@@ -165,14 +165,42 @@ describe("8. Eligibility Rules — Duplicate Registration", () => {
     // confirmed card and failed all three attempts, while passing alone on a
     // fresh database. Same shape as the page-20 flake #461 fixed in 8.2.
     //
-    // Selecting the row first and navigating straight to it is correct under
-    // any scheduling and whatever else the member has been registered to.
+    // **Choosing a confirmed row is not enough on its own**, which cost a
+    // second failure. Those same specs cancel the activity they built in their
+    // `after` hook, and `cancelActivity` is a status change rather than a
+    // delete, so the registration row survives as `confirmed` while the
+    // activity behind it stops being something a member may open. The spec took
+    // the first confirmed seat, got activity 467, and `GET /activities/467`
+    // answered 404 for this member while the seeded 479 to 481 sat right behind
+    // it in the same list.
+    //
+    // So the row has to be chosen by what it still points at, not only by its
+    // own status. Probing the activity is what makes this correct under any
+    // scheduling and whatever else the member has been registered to since.
     cy.request(`${API}/members/me/registrations?per_page=100`).then((r) => {
-      const confirmed = r.body.items.find(
-        (reg: { status: string }) => reg.status === "confirmed",
-      );
-      expect(confirmed, "the seeded member holds a confirmed seat").to.exist;
-      cy.visit(`/en/activities/${confirmed.activity_id}`);
+      const confirmed = (r.body.items as { status: string; activity_id: number }[])
+        .filter((reg) => reg.status === "confirmed");
+      expect(confirmed, "the seeded member holds a confirmed seat").to.not.be.empty;
+
+      const visitFirstOpenable = (i: number) => {
+        expect(
+          i,
+          "one of the confirmed seats points at an activity this member can open",
+        ).to.be.lessThan(confirmed.length);
+        const id = confirmed[i].activity_id;
+        cy.request({
+          url: `${API}/activities/${id}`,
+          failOnStatusCode: false,
+        }).then((activity) => {
+          if (activity.status === 200) {
+            cy.visit(`/en/activities/${id}`);
+          } else {
+            visitFirstOpenable(i + 1);
+          }
+        });
+      };
+
+      visitFirstOpenable(0);
     });
 
     cy.contains(/confirmed|waitlisted|registered/i).should("be.visible");

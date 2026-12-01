@@ -19,7 +19,6 @@ export interface User {
   roles: RoleSummary[];
   /** Effective permission keys — the union of every assigned role. */
   permissions: string[];
-  is_active: boolean;
   party_id: number;
   first_name: string;
   last_name: string;

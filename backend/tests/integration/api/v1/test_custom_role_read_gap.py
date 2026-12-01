@@ -56,7 +56,7 @@ def _user_with(db, keys, *, slug):
     db.flush()
     user = User(
         party_id=person.party_id, email=email,
-        password_hash=hash_password("password123"), is_active=True,
+        password_hash=hash_password("password123"),
     )
     db.add(user)
     db.flush()

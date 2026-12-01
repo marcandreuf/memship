@@ -116,7 +116,6 @@ def find_or_create_from_oauth(db: Session, profile: OAuthProfile) -> tuple[User,
         party_id=person.party_id,
         email=profile.email,
         password_hash=None,
-        is_active=True,
         email_verified=True,
         email_verified_at=datetime.now(timezone.utc),
     )

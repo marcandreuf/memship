@@ -9,7 +9,7 @@ export async function PUT(
   const { id } = await params;
   const cookie = request.headers.get("cookie") || "";
   const body = await request.json();
-  const res = await fetch(`${API_BASE_URL}/api/v1/users/${id}/active`, {
+  const res = await fetch(`${API_BASE_URL}/api/v1/users/${id}/lock`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify(body),

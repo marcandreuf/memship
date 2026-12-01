@@ -37,7 +37,16 @@ export interface UserAccount {
   email: string;
   first_name: string;
   last_name: string;
-  is_active: boolean;
+  is_locked: boolean;
+  locked_at: string | null;
+  locked_reason: string | null;
+  /**
+   * A super admin's lock is settable only from the host, with
+   * `python -m app.cli.lock_account`, so the API refuses that target whatever
+   * the caller holds. The control is rendered unavailable rather than offering
+   * a click that always answers 403.
+   */
+  lock_requires_host: boolean;
   roles: RoleSummary[];
 }
 
@@ -89,12 +98,16 @@ export async function updateUserRoles(
   });
 }
 
-export async function setUserActive(
+/** The reason is mandatory when locking and refused when unlocking. */
+export async function setUserLocked(
   userId: number,
-  isActive: boolean
+  isLocked: boolean,
+  lockedReason?: string
 ): Promise<UserAccount> {
-  return apiClient<UserAccount>(`/users/${userId}/active`, {
+  return apiClient<UserAccount>(`/users/${userId}/lock`, {
     method: "PUT",
-    body: JSON.stringify({ is_active: isActive }),
+    body: JSON.stringify(
+      isLocked ? { is_locked: true, locked_reason: lockedReason } : { is_locked: false }
+    ),
   });
 }

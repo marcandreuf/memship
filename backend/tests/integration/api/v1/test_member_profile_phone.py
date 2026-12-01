@@ -23,7 +23,6 @@ def _member_user(db, email):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.add(Member(party_id=person.party_id, status="active"))
