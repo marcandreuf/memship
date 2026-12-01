@@ -360,8 +360,9 @@ def confirm_member_email(
     is a link sent by email, so a member who registers before the club has a
     working mail provider can never sign in — and until this endpoint, nothing
     in the product could unstick them. ``/auth/resend-verification`` goes
-    through the same broken transport, ``/users/{id}/active`` and
-    ``/members/{id}/approve`` set flags that are already true. The remedies were
+    through the same broken transport, and ``/users/{id}/lock`` and
+    ``/members/{id}/approve`` act on state that is already right: the account is
+    not locked, and the member is already approved. The remedies were
     a working transport or editing the database by hand.
 
     Gated on ``users.write`` rather than ``members.write``: this is an account
