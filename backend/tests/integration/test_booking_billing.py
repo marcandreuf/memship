@@ -102,7 +102,6 @@ def _user(db):
         email="canceller@bill.com",
         password_hash=hash_password("x"),
         role="admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()

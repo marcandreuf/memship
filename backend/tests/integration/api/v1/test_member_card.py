@@ -44,7 +44,6 @@ def _create_admin(db, email="admin-card@examplee6e3b1.com"):
         email=email,
         password_hash=hash_password("password123"),
         role="admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -70,7 +69,6 @@ def _create_member_user(
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.flush()

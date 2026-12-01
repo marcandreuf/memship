@@ -22,7 +22,6 @@ def _user(db, email, verified=False):
         email=email,
         password_hash="x",
         role="member",
-        is_active=True,
         email_verified=verified,
     )
     db.add(user)

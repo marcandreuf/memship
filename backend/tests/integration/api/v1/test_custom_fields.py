@@ -41,7 +41,6 @@ def _create_user(db, role="admin", email=None):
         email=email,
         password_hash=hash_password("password123"),
         role=role,
-        is_active=True,
     )
     db.add(user)
     db.flush()

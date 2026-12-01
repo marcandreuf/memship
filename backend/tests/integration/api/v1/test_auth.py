@@ -19,7 +19,6 @@ def _create_test_user(db, email="test@example.com", password="password123", role
         email=email,
         password_hash=hash_password(password),
         role=role,
-        is_active=True,
         email_verified=True,
     )
     db.add(user)
@@ -111,7 +110,22 @@ class TestLogin:
         )
         assert response.status_code == 401
 
-    def test_login_locked_account(self, client, db):
+    def test_login_locked_account_is_indistinguishable_from_an_unknown_one(
+        self, client, db
+    ):
+        """A locked account fails sign-in exactly as an unknown address does.
+
+        This endpoint used to answer 403 "Account is locked", which told anyone
+        who could post to the login form that an address was registered. #518
+        moved the lock into ``authenticate_user``'s own query, so the answer is
+        now the same 401 and the same body as the test directly above this one.
+
+        That is the point, not a side effect: the argon2 decoy in
+        ``authenticate_user`` exists so an unknown address cannot be told from a
+        wrong password on a stopwatch (#102), and the 403 handed that back for
+        locked accounts. The administrator's reason is read in the Accounts tab,
+        by someone who can already see the account exists.
+        """
         user = _create_test_user(db, email="locked@examplee6e3b1.com", password="password123")
         user.is_locked = True
         db.flush()
@@ -120,8 +134,9 @@ class TestLogin:
             "/api/v1/auth/login",
             json={"email": "locked@examplee6e3b1.com", "password": "password123"},
         )
-        assert response.status_code == 403
-        assert "locked" in response.json()["detail"].lower()
+        assert response.status_code == 401
+        assert response.json()["detail"] == "Invalid email or password"
+        assert "lock" not in response.text.lower()
 
 
 class TestRegister:
@@ -558,7 +573,10 @@ class TestMe:
     def test_me_locked_mid_session_is_signed_out(self, client, db):
         """An account locked while its session is live is not found rather
         than told it is locked — the same answer `get_optional_user` gives, so
-        the two cannot drift again (#254)."""
+        the two cannot drift again (#254).
+
+        Since #518 this is also what the login endpoint answers, so no route
+        anywhere names the lock to the person it shut out."""
         user = _create_test_user(db, email="locked-me@examplee6e3b1.com", password="password123")
         client.post(
             "/api/v1/auth/login",
@@ -876,7 +894,6 @@ class TestUnverifiedEmailCannotSignIn:
             email=email,
             password_hash=hash_password(password),
             role="member",
-            is_active=True,
             email_verified=False,
         )
         db.add(user)

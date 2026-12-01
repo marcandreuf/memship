@@ -7,7 +7,7 @@ import {
   listPermissions,
   listRoles,
   listUsers,
-  setUserActive,
+  setUserLocked,
   updateRole,
   updateUserRoles,
   type RoleInput,
@@ -81,11 +81,18 @@ export function useUpdateUserRoles() {
   });
 }
 
-export function useSetUserActive() {
+export function useSetUserLocked() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, isActive }: { userId: number; isActive: boolean }) =>
-      setUserActive(userId, isActive),
+    mutationFn: ({
+      userId,
+      isLocked,
+      lockedReason,
+    }: {
+      userId: number;
+      isLocked: boolean;
+      lockedReason?: string;
+    }) => setUserLocked(userId, isLocked, lockedReason),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["user-accounts"] }),
   });

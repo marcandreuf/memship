@@ -108,28 +108,40 @@ class TestPhase2Repoint:
 
         assert db.get(Party, person.party_id).display_name == "Nuria Casals"
 
-    def test_one_active_login_per_party(self, db):
+    def test_one_unlocked_login_per_party(self, db):
         from app.domains.auth.models import User
 
         person = _person()
         db.add(person)
         db.flush()
-        db.add(User(party_id=person.party_id, email="a@example.com", is_active=True))
+        db.add(User(party_id=person.party_id, email="a@example.com"))
         db.flush()
 
-        db.add(User(party_id=person.party_id, email="b@example.com", is_active=True))
+        db.add(User(party_id=person.party_id, email="b@example.com"))
         with pytest.raises(IntegrityError):
             db.flush()
 
-    def test_a_deactivated_login_may_share_the_party(self, db):
-        """The index is partial on purpose: deactivated duplicates are history."""
+    def test_a_locked_login_may_share_the_party(self, db):
+        """The index is partial on purpose: locked duplicates are history.
+
+        The predicate moved from the old deactivation flag to ``is_locked``
+        when the two account switches collapsed into one (#518). The invariant
+        did not change, only the column expressing it.
+        """
         from app.domains.auth.models import User
 
         person = _person()
         db.add(person)
         db.flush()
-        db.add(User(party_id=person.party_id, email="a2@example.com", is_active=True))
-        db.add(User(party_id=person.party_id, email="b2@example.com", is_active=False))
+        db.add(User(party_id=person.party_id, email="a2@example.com"))
+        db.add(
+            User(
+                party_id=person.party_id,
+                email="b2@example.com",
+                is_locked=True,
+                locked_reason="duplicate kept as history",
+            )
+        )
         db.flush()
 
     def test_one_active_membership_per_party(self, db):
@@ -152,7 +164,7 @@ class TestPhase2Repoint:
         person = _person()
         db.add(person)
         db.flush()
-        user = User(party_id=person.party_id, email="link@example.com", is_active=True)
+        user = User(party_id=person.party_id, email="link@example.com")
         member = Member(party_id=person.party_id)
         db.add_all([user, member])
         db.flush()

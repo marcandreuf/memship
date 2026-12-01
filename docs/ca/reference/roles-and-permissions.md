@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: 1525057ad804 -->
+<!-- source-hash: 611e76ef68ea -->
 
 # Rols i permisos
 
@@ -72,6 +72,32 @@ aquell compte s'elimina i la invitació continua endavant.
 Les invitacions **no** depenen de l'interruptor **Rols personalitzats**, a diferència de les
 pestanyes Rols i Comptes del costat: desactivar-lo no ha de treure mai l'única manera d'afegir un
 segon superadministrador des de l'aplicació.
+
+## Bloquejar un compte
+
+A **Configuració, Comptes** es bloqueja i es desbloqueja l'accés d'un compte. El bloqueig exigeix
+un **motiu**, que només veuen els administradors.
+
+A qui està bloquejat no se li diu res. Quan intenta entrar rep el mateix «Correu o contrasenya
+incorrectes» que rebria amb la contrasenya equivocada, i mai el motiu. És deliberat: dir a qui és
+al formulari que el compte està bloquejat també diria a qualsevol altre que aquella adreça està
+registrada.
+
+**El compte d'un super administrador no es pot bloquejar des de l'aplicació**, ni per un
+administrador ni per un altre super administrador. Es fa des de la màquina que serveix la
+instància:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account \
+  --email super@example.org --lock --reason "Relleu de la junta" --yes
+```
+
+Així, l'autoritat sobre el compte que és propietari de la instància és l'accés per shell al
+servidor, l'única credencial que memship no pot concedir ni revocar. És el mateix criteri pel qual
+un super administrador no pot restablir la contrasenya per correu. A la llista de comptes, aquelles
+files ho indiquen en lloc d'oferir un botó que sempre fallaria.
+
+Ningú no pot bloquejar el seu propi compte.
 
 ## Notes
 

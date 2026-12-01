@@ -7,12 +7,13 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from app.core.permissions import MEMBER_SLUG, SUPER_ADMIN_SLUG
+from app.core.permissions import MEMBER_SLUG
 from app.core.security.password import (
     hash_password,
     spend_verify_work,
     verify_password,
 )
+from app.domains.auth.accounts import is_super_admin
 from app.domains.auth.models import User
 from app.domains.auth.roles import assign_roles
 from app.domains.members.models import Member
@@ -59,8 +60,18 @@ def authenticate_user(db: Session, email: str, password: str) -> User | None:
     spends it against a decoy first — otherwise an unknown address comes back
     measurably sooner than a wrong password, and the login form enumerates
     accounts by stopwatch (#102).
+
+    **A locked account takes the first of those three branches**, because the
+    lock is filtered here in the query rather than refused after the password is
+    proven. The login
+    endpoint used to answer 403 "Account is locked" instead, which told anyone
+    who could post to the form that an address was registered, and so handed
+    back for locked accounts exactly what the decoy above buys for every other
+    one. The administrator's reason for the lock is never shown to the person
+    locked out; it is read in the Accounts tab by someone who can already see
+    the account exists.
     """
-    user = db.query(User).filter(User.email == email, User.is_active == True).first()
+    user = db.query(User).filter(User.email == email, User.is_locked.is_(False)).first()
     if not user:
         spend_verify_work(password)
         return None
@@ -96,7 +107,7 @@ def _find_by_token(db: Session, column, token: str) -> User | None:
     even if the database lookup were to.
     """
     digest = token_digest(token)
-    user = db.query(User).filter(column == digest, User.is_active == True).first()
+    user = db.query(User).filter(column == digest, User.is_locked.is_(False)).first()
     if user is None:
         return None
     stored = getattr(user, column.key) or ""
@@ -150,7 +161,6 @@ def register_user(
         party_id=person.party_id,
         email=email,
         password_hash=hash_password(password),
-        is_active=True,
         email_verified=False,
     )
     db.add(user)
@@ -242,7 +252,7 @@ def resend_verification(db: Session, email: str) -> tuple[User, str] | None:
         db.query(User)
         .filter(
             User.email == email,
-            User.is_active == True,
+            User.is_locked.is_(False),
             User.email_verified == False,
         )
         .first()
@@ -255,10 +265,6 @@ def resend_verification(db: Session, email: str) -> tuple[User, str] | None:
     return user, token
 
 
-def is_super_admin(user: User) -> bool:
-    return any(role.slug == SUPER_ADMIN_SLUG for role in user.roles)
-
-
 def request_password_reset(db: Session, email: str) -> str | None:
     """Issue a reset token, or ``None`` when this address cannot use the flow.
 
@@ -269,7 +275,7 @@ def request_password_reset(db: Session, email: str) -> str | None:
     machine running the containers. That also keeps recovery working on an
     install where SMTP was never configured, which is every install on day one.
     """
-    user = db.query(User).filter(User.email == email, User.is_active == True).first()
+    user = db.query(User).filter(User.email == email, User.is_locked.is_(False)).first()
     if not user:
         return None
     if is_super_admin(user):

@@ -196,7 +196,6 @@ def accept_invitation(
         party_id=person.party_id,
         email=invitation.email,
         password_hash=hash_password(password),
-        is_active=True,
         email_verified=True,
     )
     db.add(user)

@@ -79,7 +79,6 @@ def _admin(db, suffix, role="admin"):
         email=email,
         password_hash=hash_password(PASSWORD),
         role=role,
-        is_active=True,
         email_verified=True,
     )
     db.add(user)
@@ -103,7 +102,6 @@ def _stuck_member(db, suffix):
         email=email,
         password_hash=hash_password(PASSWORD),
         role="member",
-        is_active=True,
         email_verified=False,
     )
     db.add(user)

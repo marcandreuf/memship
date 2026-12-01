@@ -6,16 +6,23 @@ its unconfigured-provider form, which returns 404 before any authentication
 runs. Everything the endpoint itself decides once the provider *is* configured
 was therefore unexercised.
 
-That matters most for two gates:
+That matters most for one gate:
 
-    if not user.is_active:  -> account_disabled
-    if user.is_locked:      -> account_locked
+    if user.is_locked:  -> account_locked
 
-Neither is enforced anywhere else. ``find_or_create_from_oauth`` resolves a user
-by email without filtering on either flag, so the endpoint is the only thing
-stopping a disabled or locked account signing in through a provider. The
-password path already asserts the locked case (``test_auth.py``); this closes
-the same hole on the SSO path.
+It used to be two, one per account switch, until #518 collapsed them into the
+lock and the second error code went with the flag it named. It is enforced
+nowhere else: ``find_or_create_from_oauth`` resolves a user by email without
+filtering the lock, so the endpoint is the only thing stopping a locked account
+signing in through a provider.
+
+**Two tests cover it, by the two ways a user is resolved here**, which is why
+neither is redundant: one arrives with no ``user_identities`` row and is found
+by address, the other is a returning identity found by its provider id.
+
+The SSO path still *names* the reason, where the password path has stopped
+(``test_auth.py``). The provider has already authenticated the person for this
+address, so there is nothing here an enumerator could learn.
 
 These stub the authlib client at ``get_provider``, which is the seam the
 endpoint imports at module level.
@@ -103,7 +110,6 @@ def _password_user(db, email="sso@examplee6e3b1.com", **flags):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=flags.get("is_active", True),
         is_locked=flags.get("is_locked", False),
         email_verified=True,
     )
@@ -217,26 +223,32 @@ def test_closed_registration_redirects_not_500(client, db, stub_provider):
 # --- The gates that exist only here ---------------------------------------
 
 
-def test_disabled_account_cannot_sign_in_through_sso(client, db, stub_provider):
-    """A deactivated member must not get in via the provider.
+def test_locked_account_resolved_by_address_cannot_sign_in_through_sso(
+    client, db, stub_provider
+):
+    """A locked member must not get in via the provider on a first SSO attempt.
 
-    find_or_create_from_oauth resolves by email without checking is_active, so
-    without the endpoint's gate this returns a session cookie.
+    No ``user_identities`` row, so ``find_or_create_from_oauth`` resolves this
+    one by email, and it does that without checking the lock. Without the
+    endpoint's gate this returns a session cookie.
     """
-    _password_user(db, is_active=False)
+    _password_user(db, is_locked=True)
     stub_provider(claims=CLAIMS)
 
     response = client.get(GOOGLE_CALLBACK, follow_redirects=False)
 
-    assert "error=account_disabled" in _location(response)
+    assert "error=account_locked" in _location(response)
     assert "access_token" not in response.headers.get("set-cookie", "")
 
 
-def test_locked_account_cannot_sign_in_through_sso(client, db, stub_provider):
-    """Mirror of test_auth.py's locked-password-login test, on the SSO path.
+def test_locked_returning_identity_cannot_sign_in_through_sso(
+    client, db, stub_provider
+):
+    """The same gate, reached down the other resolution path.
 
-    Uses a returning identity — someone who signed in before and was locked
-    afterwards — which is how this actually happens.
+    A returning identity — someone who signed in before and was locked
+    afterwards — is found by its provider id rather than by address, which is
+    how this actually happens.
     """
     user = _password_user(db)
     db.add(

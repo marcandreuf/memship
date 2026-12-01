@@ -161,14 +161,20 @@ def send_announcement(
         else {}
     )
     # members.user_id is gone (ADR 0003): the member's login is the user
-    # sharing their party. Sorted so an active login wins over a deactivated
+    # sharing their party. Sorted so an unlocked login wins over a locked
     # duplicate kept as history.
+    #
+    # The direction matters and reads backwards: the loop below assigns into a
+    # dict, so the LAST row for a party wins. Locked first, unlocked last. When
+    # this sorted on the old account flag it said `asc()` for the same reason,
+    # and carrying `asc()` through the rename would have handed every
+    # announcement audience the locked login instead, quietly.
     users_by_party: dict[int, int] = {}
     if party_ids:
         rows = (
-            db.query(User.party_id, User.id, User.is_active)
+            db.query(User.party_id, User.id, User.is_locked)
             .filter(User.party_id.in_(party_ids))
-            .order_by(User.is_active.asc(), User.id.asc())
+            .order_by(User.is_locked.desc(), User.id.asc())
             .all()
         )
         for row in rows:

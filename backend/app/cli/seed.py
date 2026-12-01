@@ -515,7 +515,6 @@ def _create_account(db, details: dict, *slugs: str) -> User:
         party_id=person.party_id,
         email=details["email"],
         password_hash=ph.hash(details["password"]),
-        is_active=True,
         email_verified=True,
     )
     db.add(user)
@@ -808,6 +807,19 @@ TEST_ACCOUNTS = [
         "password": "TestRoleAssignment1!",
         "role": "member",
     },
+    {
+        # Exists only to be locked and unlocked by roles/account-lock.cy.ts
+        # (#518), and for the same reason as the account above it. A lock is
+        # per-user state, not a global setting, so it needs no pinned worker —
+        # but locking a shared account would stop every other worker signing in
+        # as it, which is the #185 race in a form that fails harder. No spec
+        # should ever log in as this account.
+        "first_name": "Lock",
+        "last_name": "Target",
+        "email": "lock-target@examplee6e3b1.com",
+        "password": "TestLockTarget1!",
+        "role": "member",
+    },
 ]
 
 # A deliberately narrow custom role. The three system roles cannot express a
@@ -899,7 +911,6 @@ def seed_extra_members(db, default_membership_type: MembershipType) -> list[Memb
             party_id=person.party_id,
             email=data["email"],
             password_hash=ph.hash("TestMember1!"),
-            is_active=True,
             email_verified=True,
         )
         db.add(user)
@@ -1898,7 +1909,6 @@ def attach_login(db, member: Member, password: str) -> str:
         party_id=person.party_id,
         email=person.email,
         password_hash=ph.hash(password),
-        is_active=True,
         email_verified=True,
     )
     db.add(user)

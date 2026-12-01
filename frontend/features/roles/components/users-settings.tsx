@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -24,11 +25,12 @@ import {
 } from "@/components/ui/table";
 import { TabContentSkeleton } from "@/components/ui/skeletons";
 import { toast } from "sonner";
+import { useAuth } from "@/features/auth/hooks/use-auth";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { errorDetail } from "../lib/permission-groups";
 import {
   useRoles,
-  useSetUserActive,
+  useSetUserLocked,
   useUpdateUserRoles,
   useUserAccounts,
 } from "../hooks/use-roles";
@@ -37,7 +39,9 @@ import type { Role, UserAccount } from "../services/roles-api";
 export function UsersSettings() {
   const t = useTranslations();
   const { has } = usePermissions();
+  const { user } = useAuth();
   const canWrite = has("users.write");
+  const [locking, setLocking] = useState<UserAccount | null>(null);
 
   const [search, setSearch] = useState("");
   const { data: users = [], isLoading } = useUserAccounts(search || undefined);
@@ -76,7 +80,7 @@ export function UsersSettings() {
                     <TableHead>{t("profile.email")}</TableHead>
                     <TableHead>{t("profile.firstName")}</TableHead>
                     <TableHead>{t("roles.tab")}</TableHead>
-                    <TableHead>{t("roles.active")}</TableHead>
+                    <TableHead>{t("roles.accountStatus")}</TableHead>
                     <TableHead>{t("common.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -96,8 +100,12 @@ export function UsersSettings() {
                           (held) => roles.find((r) => r.id === held.id)?.assignable
                         )
                       }
-                      canDeactivate={canWrite}
+                      // Nobody locks themselves, and the API refuses it. A
+                      // control that always answers 403 is the complaint this
+                      // whole change is about, so it is not rendered.
+                      canLock={canWrite && account.id !== user?.id}
                       onAssign={() => setAssigning(account)}
+                      onLock={() => setLocking(account)}
                     />
                   ))}
                 </TableBody>
@@ -127,6 +135,97 @@ export function UsersSettings() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={locking !== null}
+        onOpenChange={(o) => {
+          if (!o) setLocking(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("roles.lockAccount")}</DialogTitle>
+          </DialogHeader>
+          {locking && (
+            <LockAccountForm
+              key={locking.id}
+              account={locking}
+              onSuccess={() => setLocking(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * The reason is mandatory, which is the whole point of #518: the lock the
+ * product shipped with had a reason column and no way to set either, so an
+ * account could be switched off with nothing recording why. It is shown to
+ * administrators here and never to the person locked out, who is told only
+ * that the address and password do not match.
+ */
+function LockAccountForm({
+  account,
+  onSuccess,
+}: {
+  account: UserAccount;
+  onSuccess: () => void;
+}) {
+  const t = useTranslations();
+  const [reason, setReason] = useState("");
+  const setLocked = useSetUserLocked();
+
+  const submit = async () => {
+    try {
+      await setLocked.mutateAsync({
+        userId: account.id,
+        isLocked: true,
+        lockedReason: reason.trim(),
+      });
+      toast.success(t("toast.success.saved"));
+      onSuccess();
+    } catch (error) {
+      const detail = errorDetail(error);
+      switch (detail?.code) {
+        case "super_admin_lock_requires_host":
+          toast.error(t("roles.lockRequiresHost"));
+          return;
+        case "self_lock_refused":
+          toast.error(t("roles.selfLockRefused"));
+          return;
+        default:
+        /* global handler shows the error toast */
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        {t("roles.lockAccountHint", { email: account.email })}
+      </p>
+      <div className="space-y-2">
+        <Label htmlFor="locked-reason">{t("roles.lockReason")}</Label>
+        <Textarea
+          id="locked-reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder={t("roles.lockReasonPlaceholder")}
+          data-testid="lock-reason"
+        />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button
+          variant="destructive"
+          disabled={!reason.trim() || setLocked.isPending}
+          onClick={submit}
+          data-testid="lock-confirm"
+        >
+          {t("roles.lock")}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -134,20 +233,31 @@ export function UsersSettings() {
 function UserRow({
   account,
   canWrite,
-  canDeactivate,
+  canLock,
   onAssign,
+  onLock,
 }: {
   account: UserAccount;
   canWrite: boolean;
-  canDeactivate: boolean;
+  canLock: boolean;
   onAssign: () => void;
+  onLock: () => void;
 }) {
   const t = useTranslations();
-  const setActive = useSetUserActive();
+  const setLocked = useSetUserLocked();
+
+  const unlock = async () => {
+    try {
+      await setLocked.mutateAsync({ userId: account.id, isLocked: false });
+      toast.success(t("toast.success.saved"));
+    } catch {
+      /* global handler shows the error toast */
+    }
+  };
 
   return (
     <TableRow
-      className={account.is_active ? undefined : "opacity-60"}
+      className={account.is_locked ? "opacity-60" : undefined}
       data-testid={`user-row-${account.email}`}
     >
       <TableCell className="font-medium">{account.email}</TableCell>
@@ -167,29 +277,58 @@ function UserRow({
         </div>
       </TableCell>
       <TableCell>
-        <Switch
-          checked={account.is_active}
-          disabled={!canDeactivate || setActive.isPending}
-          onCheckedChange={async (checked) => {
-            try {
-              await setActive.mutateAsync({
-                userId: account.id,
-                isActive: checked,
-              });
-              toast.success(t("toast.success.saved"));
-            } catch {
-              /* global handler shows the error toast */
-            }
-          }}
-          aria-label={account.is_active ? t("roles.active") : t("roles.inactive")}
-        />
+        {account.is_locked ? (
+          <div className="space-y-1">
+            <Badge variant="destructive">{t("roles.accountLocked")}</Badge>
+            {account.locked_reason && (
+              <p className="text-xs text-muted-foreground">
+                {account.locked_reason}
+              </p>
+            )}
+          </div>
+        ) : (
+          <Badge variant="secondary">{t("roles.accountUnlocked")}</Badge>
+        )}
       </TableCell>
       <TableCell>
-        {canWrite && (
-          <Button variant="outline" size="sm" onClick={onAssign}>
-            {t("common.edit")}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canWrite && (
+            <Button variant="outline" size="sm" onClick={onAssign}>
+              {t("common.edit")}
+            </Button>
+          )}
+          {/*
+            A super admin's lock is settable only from the host, with
+            `python -m app.cli.lock_account`, and the API refuses that target
+            whatever the caller holds. Saying so beats a button that always
+            fails.
+          */}
+          {canLock && account.lock_requires_host ? (
+            <span className="text-xs text-muted-foreground">
+              {t("roles.lockFromHostOnly")}
+            </span>
+          ) : canLock && account.is_locked ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={setLocked.isPending}
+              onClick={unlock}
+              data-testid={`unlock-${account.email}`}
+            >
+              {t("roles.unlock")}
+            </Button>
+          ) : canLock ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={setLocked.isPending}
+              onClick={onLock}
+              data-testid={`lock-${account.email}`}
+            >
+              {t("roles.lock")}
+            </Button>
+          ) : null}
+        </div>
       </TableCell>
     </TableRow>
   );

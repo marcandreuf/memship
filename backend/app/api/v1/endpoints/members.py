@@ -494,7 +494,7 @@ def reject_member_registration(
     first_name = member.person.first_name if member.person else ""
 
     try:
-        member = reject_registration(db, member, data.reason)
+        member = reject_registration(db, member, data.reason, actor=current_user)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

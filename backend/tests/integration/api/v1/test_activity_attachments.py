@@ -21,7 +21,7 @@ def _create_user(db, role="admin", suffix=""):
     db.flush()
     user = User(
         party_id=person.party_id, email=f"att-{role}{suffix}@examplee6e3b1.com",
-        password_hash=hash_password("password123"), role=role, is_active=True,
+        password_hash=hash_password("password123"), role=role,
     )
     db.add(user)
     db.flush()
@@ -37,7 +37,7 @@ def _create_member_with_user(db, suffix=""):
     db.flush()
     user = User(
         party_id=person.party_id, email=f"member-att{suffix}@examplee6e3b1.com",
-        password_hash=hash_password("password123"), role="member", is_active=True,
+        password_hash=hash_password("password123"), role="member",
     )
     db.add(user)
     db.flush()

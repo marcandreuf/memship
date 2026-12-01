@@ -63,7 +63,6 @@ def _admin(db):
         email="rej-admin@examplee6e3b1.com",
         password_hash=hash_password("password123"),
         role="super_admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -223,7 +222,6 @@ class TestTheRejectionsEndpoint:
             email="rej-member@examplee6e3b1.com",
             password_hash=hash_password("password123"),
             role="member",
-            is_active=True,
         )
         db.add(member)
         db.flush()

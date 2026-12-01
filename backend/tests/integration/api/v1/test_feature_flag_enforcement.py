@@ -85,7 +85,6 @@ def _super_admin(db, email=f"flag-admin{SUFFIX}") -> User:
         party_id=person.party_id,
         email=email,
         password_hash=hash_password("password123"),
-        is_active=True,
     )
     role = db.query(Role).filter(Role.slug == "super_admin").first()
     if role:

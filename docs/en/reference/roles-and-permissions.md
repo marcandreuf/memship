@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: 1525057ad804 -->
+<!-- source-hash: 611e76ef68ea -->
 
 # Roles and permissions
 
@@ -72,6 +72,30 @@ account is deleted and the invitation goes ahead.
 Invitations do **not** depend on the **Custom roles** switch, unlike the Roles and Accounts tabs
 beside them: turning it off must never remove the only way to add a second superadmin from
 inside the app.
+
+## Locking an account
+
+**Settings, Accounts** is where an account's access is locked and unlocked. Locking requires a
+**reason**, which only administrators ever see.
+
+The person locked out is told nothing. Signing in gives them the same "Invalid email or password"
+they would get from a wrong password, and never the reason. This is deliberate: telling the person
+at the form that an account is locked would also tell anyone else that the address is registered.
+
+**A super admin's account cannot be locked from the application**, by an administrator or by
+another super admin. It is done from the machine serving the instance:
+
+```bash
+docker compose exec -T api python -m app.cli.lock_account \
+  --email super@example.org --lock --reason "Handover to the new committee" --yes
+```
+
+Authority over the account that owns the instance is therefore shell access to the server, the one
+credential memship can neither grant nor revoke. It is the same reasoning that stops a super admin
+resetting their password by email. In the account list those rows say so, rather than offering a
+button that would always fail.
+
+Nobody can lock their own account.
 
 ## Notes
 

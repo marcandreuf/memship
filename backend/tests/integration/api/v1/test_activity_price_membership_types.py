@@ -59,7 +59,6 @@ def _admin(db, suffix):
         email=f"pmt-admin{suffix}{SUFFIX}",
         password_hash=hash_password("password123"),
         role="super_admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -78,7 +77,6 @@ def _member(db, suffix, membership_type_id):
         email=f"pmt-mem{suffix}{SUFFIX}",
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.flush()

@@ -53,7 +53,6 @@ def _member_user(db, suffix, tier, status="active"):
         email=email,
         password_hash=hash_password("password123"),
         role="member",
-        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -349,7 +348,6 @@ class TestActivationThroughTheAdminPaidRoute:
             email=admin_person.email,
             password_hash=hash_password("password123"),
             role="admin",
-            is_active=True,
         )
         db.add(admin)
         db.commit()

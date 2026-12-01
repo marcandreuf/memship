@@ -78,7 +78,6 @@ def _admin(db, suffix="fv-admin") -> User:
         email=f"{suffix}{SUFFIX}",
         password_hash=hash_password("password123"),
         role="super_admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()

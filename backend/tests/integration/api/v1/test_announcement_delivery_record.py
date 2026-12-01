@@ -66,7 +66,6 @@ def _admin(db, suffix):
         email=person.email,
         password_hash=hash_password("password123"),
         role="admin",
-        is_active=True,
     )
     db.add(user)
     db.flush()
