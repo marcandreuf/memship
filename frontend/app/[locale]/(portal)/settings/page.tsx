@@ -158,17 +158,8 @@ export default function SettingsPage() {
 
   const isSuperAdmin = hasRole("super_admin");
 
-  // The roles/users API 404s while `custom_roles` is off. The Roles tab stays
-  // visible anyway because it carries the switch that turns the feature on —
-  // the bookings/profile-fields precedent. Users has nothing to show without
-  // the API, so it goes with the flag.
-  const customRolesEnabled = Boolean(branding?.features?.custom_roles);
   const showRolesTab = has("roles.read");
-  const showUsersTab = customRolesEnabled && has("users.read");
-  // Ungated, unlike the two above, and that is decision 11 of #63. Inviting a
-  // user is not a custom role, and hiding this behind that flag would remove
-  // the only in-app way to add a second super admin — reintroducing through an
-  // unrelated toggle the single point of failure invitations exist to close.
+  const showUsersTab = has("users.read");
   const showInvitationsTab = has("users.write");
   // The permission the communications endpoints require, not the role: the
   // tab follows what the API will actually let this user do.

@@ -30,10 +30,6 @@ En **Configuración → Cuentas**, los administradores asignan roles a las cuent
 puede asignar un rol con más permisos de los que tiene, solo un superadministrador asigna el rol
 **Super Admin**, y no se puede retirar el último.
 
-El interruptor **Roles personalizados** de **Configuración → Roles** muestra u oculta la creación de
-roles y la pestaña **Cuentas**. Está activado en una instalación nueva. Desactivarlo no
-desactiva los permisos: cada cuenta sigue limitada a los de sus roles.
-
 ## Invitaciones
 
 En **Configuración → Invitaciones**, quien tenga el permiso *Gestionar cuentas*
@@ -68,10 +64,6 @@ Si la dirección **ya pertenece a una cuenta verificada**, la invitación se rec
 cuenta: esa persona ya puede entrar, así que lo que se busca es un cambio de rol en
 **Configuración → Cuentas**. Si pertenece a una **cuenta sin verificar**, un registro abandonado,
 esa cuenta se elimina y la invitación sigue adelante.
-
-Las invitaciones **no** dependen del interruptor **Roles personalizados**, a diferencia de las
-pestañas Roles y Cuentas que están al lado: desactivarlo nunca debe quitar la única forma de
-añadir un segundo superadministrador desde la aplicación.
 
 ## Bloquear una cuenta
 

@@ -1,10 +1,10 @@
 <!-- source: en/self-hosting/feature-flags.md -->
-<!-- source-hash: 6e8a9df859a2 -->
+<!-- source-hash: ecd4ccf7e35d -->
 
 # Feature flags
 
 Memship porta tots els mòduls en una sola imatge. Quins fa servir realment una entitat ho decideixen
-**vint-i-quatre claus** en una única columna JSONB, `organization_settings.features`, a l'única fila
+**vint-i-tres claus** en una única columna JSONB, `organization_settings.features`, a l'única fila
 que admet la base de dades (`CHECK (id = 1)`). S'editen des de **Configuració** al portal
 d'administració, no des del `.env` ni des d'un fitxer del servidor. Res d'això necessita reiniciar.
 
@@ -16,11 +16,10 @@ no hi havia manera de distingir un mòdul que ningú no havia activat d'un mòdu
 
 ## Amb què comença una instal·lació nova
 
-**Dues de les vint-i-quatre.** Totes les altres no hi són.
+**Una de les vint-i-tres.** Totes les altres no hi són.
 
 | Definida | Per què |
 |---|---|
-| `custom_roles` | La capa de permisos sempre està activa; amagar l'única pantalla que la pot ajustar no ajuda ningú. |
 | `gender_options` | Cinc opcions sembrades, perquè el formulari de soci tingui alguna cosa per oferir des del primer dia. |
 
 És deliberat, no un descuit. Un club activa cada mòdul quan hi està preparat, i `install.sh`
@@ -58,7 +57,7 @@ deduït.
 python -m app.cli.seed --demo     # or: ./scripts/dev.sh seed demo
 ```
 
-El camí de demostració activa **totes vint-i-quatre** i omple al darrere les dades d'un club sencer. És
+El camí de demostració activa **totes vint-i-tres** i omple al darrere les dades d'un club sencer. És
 per avaluar i revisar, mai per a una entitat real, perquè també crea socis i rebuts de demostració.
 
 > **També arma les tasques programades.** `recurring_billing_enabled`,
@@ -79,7 +78,7 @@ per avaluar i revisar, mai per a una entitat real, perquè també crea socis i r
 > instància i vols que les seves dades es quedin quietes, desactiva aquestes tres mentre duri. Només
 > controlen feina programada i no tenen pantalla pròpia, així que no perds res que puguis veure.
 
-## Les vint-i-quatre
+## Les vint-i-tres
 
 En aquesta columna hi viuen tres menes de coses diferents, i no es comporten igual.
 
@@ -91,7 +90,6 @@ En aquesta columna hi viuen tres menes de coses diferents, i no es comporten igu
 
 | Clau | Tipus | Si no hi és | Controla |
 |---|---|---|---|
-| `custom_roles` | porta | desactivat | la pestanya de configuració Comptes/Rols |
 | `communications` | porta | desactivat | `/communications`, `/announcements` |
 | `member_card` | porta | desactivat | `/scan`, `/my-card` |
 | `bookings` | porta | desactivat | `/spaces`, `/book`, `/my-bookings` |
@@ -138,7 +136,7 @@ sense sentit*, cosa que les portes no necessiten gens.
 
 ## Es rebutja qualsevol clau que aquesta pàgina no llisti
 
-Les vint-i-quatre de més amunt són el conjunt sencer, i `PUT /api/v1/settings/` respon **422** a
+Les vint-i-tres de més amunt són el conjunt sencer, i `PUT /api/v1/settings/` respon **422** a
 qualsevol altra, indicant la clau que no ha reconegut.
 
 Això importa si configures una instància a través de l'API en lloc de les pantalles

@@ -1,7 +1,7 @@
 # Feature flags
 
 Memship ships every module in one image. Which of them an organization actually
-uses is decided by **twenty-four keys** in a single JSONB column,
+uses is decided by **twenty-three keys** in a single JSONB column,
 `organization_settings.features`, on the one row the database allows
 (`CHECK (id = 1)`). They are edited from **Settings** in the admin portal, not
 from `.env`, and not from a file on the server. Nothing here needs a restart.
@@ -16,11 +16,10 @@ module that was broken.
 
 ## What a fresh install starts with
 
-**Two of the twenty-four.** Everything else is absent.
+**One of the twenty-three.** Everything else is absent.
 
 | Set | Why |
 |---|---|
-| `custom_roles` | The permission layer is always active; hiding the only screen that can retune it helps nobody. |
 | `gender_options` | Five seeded options, so the member form has something to offer on day one. |
 
 That is deliberate, not an oversight. A club opts into each module when it is
@@ -60,7 +59,7 @@ configure Resend or SMTP. Verified on a clean install, not inferred.
 python -m app.cli.seed --demo     # or: ./scripts/dev.sh seed demo
 ```
 
-The demo path switches on **all twenty-four** and fills a club's worth of data
+The demo path switches on **all twenty-three** and fills a club's worth of data
 behind them. It is for evaluation and review, never for a real organization,
 because it also creates demo members and receipts.
 
@@ -83,7 +82,7 @@ because it also creates demo members and receipts.
 > switch these three off for the duration. They gate scheduled work and have no
 > screen of their own, so nothing you can look at is lost by doing so.
 
-## The twenty-four
+## The twenty-three
 
 Three different kinds of thing live in this column, and they do not behave alike.
 
@@ -95,7 +94,6 @@ Three different kinds of thing live in this column, and they do not behave alike
 
 | Key | Kind | Absent means | Gates |
 |---|---|---|---|
-| `custom_roles` | gate | off | the Accounts/Roles settings tab |
 | `communications` | gate | off | `/communications`, `/announcements` |
 | `member_card` | gate | off | `/scan`, `/my-card` |
 | `bookings` | gate | off | `/spaces`, `/book`, `/my-bookings` |
@@ -144,7 +142,7 @@ not a gesture the gates need at all.
 
 ## A key this page does not list is refused
 
-The twenty-four above are the whole set, and `PUT /api/v1/settings/` answers
+The twenty-three above are the whole set, and `PUT /api/v1/settings/` answers
 **422** for anything else, naming the key it did not recognise.
 
 This matters if you configure an instance through the API rather than the admin

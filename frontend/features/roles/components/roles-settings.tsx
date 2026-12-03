@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -29,7 +28,6 @@ import {
 import { TabContentSkeleton } from "@/components/ui/skeletons";
 import { toast } from "sonner";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
-import { useSettings, useUpdateSettings } from "@/features/settings/hooks/use-settings";
 import { errorDetail, groupPermissions } from "../lib/permission-groups";
 import {
   useCreateRole,
@@ -45,13 +43,8 @@ export function RolesSettings() {
   const { has } = usePermissions();
   const canWrite = has("roles.write");
 
-  const { data: settings } = useSettings();
-  const updateSettings = useUpdateSettings();
-  const enabled = Boolean(settings?.features?.custom_roles);
-
-  // The whole roles API 404s while the flag is off — don't ask until it's on.
-  const { data: roles = [], isLoading } = useRoles(enabled);
-  const { data: catalog = [] } = usePermissionCatalog(enabled);
+  const { data: roles = [], isLoading } = useRoles();
+  const { data: catalog = [] } = usePermissionCatalog();
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Role | null>(null);
@@ -61,44 +54,8 @@ export function RolesSettings() {
     setOpen(true);
   }
 
-  async function onToggle(checked: boolean) {
-    try {
-      // Send only this flag. The endpoint merges sparsely, so re-sending the
-      // snapshot this browser loaded is both unnecessary and the lost update
-      // that merging was introduced to remove (#314), and it now replays any
-      // unrecognised key the row happens to hold, which #494 refuses.
-      await updateSettings.mutateAsync({ features: { custom_roles: checked } });
-      toast.success(t("toast.success.saved"));
-    } catch {
-      /* global handler shows the error toast */
-    }
-  }
-
   return (
     <div className="space-y-3 max-w-5xl">
-      <Card>
-        <CardHeader className="py-3 px-4">
-          <CardTitle className="text-base">{t("roles.tab")}</CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-3 pt-0">
-          <div className="flex items-center justify-between gap-2 rounded-lg border p-2.5">
-            <div>
-              <p className="text-xs font-medium">{t("roles.enabled")}</p>
-              <p className="text-xs text-muted-foreground">
-                {t("roles.enabledDesc")}
-              </p>
-            </div>
-            <Switch
-              checked={enabled}
-              onCheckedChange={onToggle}
-              disabled={!has("settings.write") || updateSettings.isPending}
-              data-testid="custom-roles-toggle"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {enabled && (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between py-3 px-4">
           <div>
@@ -145,7 +102,6 @@ export function RolesSettings() {
           )}
         </CardContent>
       </Card>
-      )}
 
       <Dialog
         open={open}

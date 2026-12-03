@@ -41,7 +41,6 @@ def org(db):
             currency="EUR", date_format="DD/MM/YYYY",
         )
         db.add(org)
-    org.features = {"custom_roles": True}
     db.flush()
     return org
 
@@ -164,39 +163,15 @@ class TestWhoMayInvite:
         assert db.query(Party).filter(Party.id == party_id).first() is not None
 
 
-class TestItIsNotBehindTheCustomRolesFlag:
-    """Decision 11, and the reason it is a decision.
+class TestTheRolePicker:
+    """Decision 11: the roles the form offers come from the invitations
+    router rather than ``GET /roles``, so issuing an invitation never depends
+    on the role-authoring surface. (The flag that once gated ``GET /roles``
+    is retired; the picker keeps its own route for the projection and the
+    permission it answers to.)"""
 
-    Every route on the users router in ``roles.py`` opens with
-    ``require_custom_roles_enabled``. If invitations inherited that, switching
-    an unrelated toggle off would remove the only in-app way to add a second
-    super admin, reintroducing the exact single point of failure this feature
-    closes.
-    """
-
-    def test_inviting_works_with_the_flag_off(self, client, db, org):
-        org.features = {}
-        db.flush()
+    def test_the_picker_is_served_from_the_invitations_router(self, client, db):
         boss = _user(db, "super_admin")
-
-        assert client.get("/api/v1/users", cookies=_cookie(boss)).status_code == 404
-
-        r = _invite(client, boss, db, "flag-off@examplee6e3b1.com", "admin")
-        assert r.status_code == 201
-
-    def test_the_role_picker_is_populated_with_the_flag_off(self, client, db, org):
-        """The other half of decision 11, and the half that is easy to miss.
-
-        Hiding the tab is not the only way to remove the invite path: feeding
-        its role picker from ``GET /roles``, which the flag gates, would leave
-        an install able to list and revoke but never to issue. So the roles the
-        form offers come from the invitations router, outside the gate.
-        """
-        org.features = {}
-        db.flush()
-        boss = _user(db, "super_admin")
-
-        assert client.get("/api/v1/roles", cookies=_cookie(boss)).status_code == 404
 
         r = client.get(
             "/api/v1/users/invitations/assignable-roles", cookies=_cookie(boss)

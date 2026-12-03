@@ -5,14 +5,13 @@ switched off, does the API *refuse*, or does only the interface stop offering it
 The frontend hides nav entries and tabs on these flags, and an interface that
 merely hides is bypassed by typing the URL.
 
-This file is the inventory of what the server enforces. Seven flags refuse
-something, in three different shapes, and an eighth changes behaviour without
+This file is the inventory of what the server enforces. Six flags refuse
+something, in three different shapes, and a seventh changes behaviour without
 refusing anything at all. "Enforced server-side" therefore has no single meaning
 across the set, which is why the shape is named per class rather than assumed.
 
 **Module gates** hide a whole module that should not exist on this instance:
-`bookings`, `communications`, `custom_profile_fields`, `custom_roles`,
-`member_card`. They refuse with **404** rather than 403, so an off feature is
+`bookings`, `communications`, `custom_profile_fields`, `member_card`. They refuse with **404** rather than 403, so an off feature is
 absent rather than forbidden and the flag does not leak the existence of what it
 disables. Every route behind them carries its guard; each test below asserts the
 refusal for one route of the router, so a new route added without the guard is
@@ -31,7 +30,7 @@ the registration link.
 `gender_options`. The org stores the options, the forms render a select from
 them, and the API refuses anything outside it.
 
-`registration_requires_approval` is the eighth and belongs to none of these. It
+`registration_requires_approval` is the seventh and belongs to none of these. It
 refuses nothing in either position: off means a self-registration is approved
 inline instead of landing `pending`. Its assertions are behavioural and live in
 `test_registration_flow.py` beside the rest of that flow —
@@ -131,7 +130,6 @@ def _member(db, email=f"flag-member{SUFFIX}") -> Member:
 SURFACE_FLAGS = [
     pytest.param("bookings", "/api/v1/spaces", id="bookings"),
     pytest.param("communications", "/api/v1/announcements", id="communications"),
-    pytest.param("custom_roles", "/api/v1/roles", id="custom_roles"),
     pytest.param("custom_profile_fields", "/api/v1/custom-fields/", id="custom_fields"),
     # The admin card route, not `/me/card`: a staff account has no member record
     # of its own, so `/me/card` would answer 404 for that reason and the refusal
@@ -176,7 +174,7 @@ class TestSurfaceFlagsRefuseWhenOff:
 class TestPublicRegistrationIsAnActionGate:
     """`public_registration` refuses with 403, and that is not a module gate slip.
 
-    The five above answer 404 because the module should look absent. This one
+    The four above answer 404 because the module should look absent. This one
     cannot: `POST /auth/register` is a route on every install, so a 404 would be
     false and indistinguishable from a mistyped URL. 403 is the honest answer and
     the one a self-hoster can diagnose.

@@ -1,8 +1,6 @@
 {
   "roles": {
     "tab": "Rols",
-    "enabled": "Rols personalitzats",
-    "enabledDesc": "Permet definir rols a mida i assignar-los als comptes. Els permisos continuen actius encara que això estigui desactivat.",
     "title": "Rols i permisos",
     "description": "Defineix què pot fer cada tipus de compte. Només el superadministrador crea rols; els administradors els assignen.",
     "create": "Crear rol",

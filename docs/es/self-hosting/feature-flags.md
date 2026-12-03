@@ -1,10 +1,10 @@
 <!-- source: en/self-hosting/feature-flags.md -->
-<!-- source-hash: 6e8a9df859a2 -->
+<!-- source-hash: ecd4ccf7e35d -->
 
 # Feature flags
 
 Memship trae todos los módulos en una sola imagen. Cuáles usa de verdad una organización lo deciden
-**veinticuatro claves** en una única columna JSONB, `organization_settings.features`, en la única fila
+**veintitrés claves** en una única columna JSONB, `organization_settings.features`, en la única fila
 que admite la base de datos (`CHECK (id = 1)`). Se editan desde **Configuración** en el portal de
 administración, no desde el `.env` ni desde un fichero del servidor. Nada de esto necesita
 reiniciar.
@@ -18,11 +18,10 @@ había forma de distinguir un módulo que nadie había activado de un módulo qu
 
 ## Con qué empieza una instalación nueva
 
-**Dos de las veinticuatro.** Todas las demás están ausentes.
+**Una de las veintitrés.** Todas las demás están ausentes.
 
 | Definida | Por qué |
 |---|---|
-| `custom_roles` | La capa de permisos está siempre activa; ocultar la única pantalla que puede ajustarla no ayuda a nadie. |
 | `gender_options` | Cinco opciones sembradas, para que el formulario de socio tenga algo que ofrecer desde el primer día. |
 
 Es deliberado, no un descuido. Un club activa cada módulo cuando está preparado para él, e
@@ -60,7 +59,7 @@ una instalación limpia, no deducido.
 python -m app.cli.seed --demo     # or: ./scripts/dev.sh seed demo
 ```
 
-El camino de demostración activa **las veinticuatro** y llena detrás de ellas los datos de un club
+El camino de demostración activa **las veintitrés** y llena detrás de ellas los datos de un club
 entero. Es para evaluar y revisar, nunca para una organización real, porque además crea socios y
 recibos de demostración.
 
@@ -83,7 +82,7 @@ recibos de demostración.
 > Controlan trabajo programado y no tienen pantalla propia, así que no pierdes nada que puedas ver
 > por hacerlo.
 
-## Las veinticuatro
+## Las veintitrés
 
 En esta columna conviven tres tipos de cosa distintos, y no se comportan igual.
 
@@ -95,7 +94,6 @@ En esta columna conviven tres tipos de cosa distintos, y no se comportan igual.
 
 | Clave | Tipo | Si falta | Controla |
 |---|---|---|---|
-| `custom_roles` | compuerta | desactivada | la pestaña Cuentas/Roles de Configuración |
 | `communications` | compuerta | desactivada | `/communications`, `/announcements` |
 | `member_card` | compuerta | desactivada | `/scan`, `/my-card` |
 | `bookings` | compuerta | desactivada | `/spaces`, `/book`, `/my-bookings` |
@@ -142,7 +140,7 @@ sentido*, algo que las compuertas no necesitan en absoluto.
 
 ## Se rechaza cualquier clave que esta página no liste
 
-Las veinticuatro de arriba son el conjunto completo, y `PUT /api/v1/settings/` responde **422** a
+Las veintitrés de arriba son el conjunto completo, y `PUT /api/v1/settings/` responde **422** a
 cualquier otra, nombrando la clave que no ha reconocido.
 
 Esto importa si configuras una instancia a través de la API en vez de las pantallas de

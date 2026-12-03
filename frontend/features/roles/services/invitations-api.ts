@@ -34,13 +34,8 @@ export interface InvitationPreview {
 }
 
 /** A role this caller may confer, served by the invitations router rather than
- *  by `/roles`.
- *
- *  `/roles` sits behind `features.custom_roles` and 404s while that is off.
- *  Sourcing the picker from it would mean an install with the flag off could
- *  list and revoke invitations but never issue one, which is precisely the
- *  single point of failure decision 11 exists to prevent — reintroduced
- *  through the back door of a data dependency rather than a hidden tab. */
+ *  by `/roles` (#63, decision 11): the picker needs two fields and the
+ *  `users.write` permission, never the role-authoring surface. */
 export interface AssignableRole {
   id: number;
   name: string;

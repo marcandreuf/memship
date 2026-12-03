@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/first-setup.md -->
-<!-- source-hash: 2fb465828f87 -->
+<!-- source-hash: 368d33c25d50 -->
 
 # Configuración inicial
 
@@ -91,9 +91,7 @@ cualquier otra persona está desactivada y marcada como exclusiva del superadmin
 una cuenta no puede otorgar un rol que no tiene. Memship se niega además a retirar el último
 superadministrador, así que no puedes dejar la instancia sin acceso degradándote a ti mismo.
 
-Invitar sigue disponible aunque el interruptor **Roles personalizados** esté desactivado, que es
-lo que oculta las pestañas Roles y Cuentas que están al lado. Ver
-[Roles y permisos](../reference/roles-and-permissions.md).
+Las reglas completas están en [Roles y permisos](../reference/roles-and-permissions.md).
 
 ## Recuperar la contraseña del superadministrador
 

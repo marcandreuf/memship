@@ -12,7 +12,7 @@ def _auth_cookie(user):
     return {"access_token": create_access_token(user.id)}
 
 
-def _ensure_org(db, *, enabled=True):
+def _ensure_org(db):
     org = db.query(OrganizationSettings).filter(OrganizationSettings.id == 1).first()
     if not org:
         org = OrganizationSettings(
@@ -20,7 +20,6 @@ def _ensure_org(db, *, enabled=True):
             currency="EUR", date_format="DD/MM/YYYY", brand_color="#0083ad",
         )
         db.add(org)
-    org.features = {"custom_roles": True} if enabled else {}
     db.flush()
     return org
 
@@ -37,16 +36,6 @@ def _user(db, role="admin", email=None):
     db.add(user)
     db.flush()
     return user
-
-
-class TestFeatureFlag:
-    def test_screens_404_when_the_flag_is_off(self, client, db):
-        _ensure_org(db, enabled=False)
-        admin = _user(db, "super_admin")
-
-        r = client.get("/api/v1/roles", cookies=_auth_cookie(admin))
-
-        assert r.status_code == 404
 
 
 class TestPermissionCatalog:

@@ -107,7 +107,6 @@ ALL_FEATURE_FLAGS = {
     "bookings",
     "communications",
     "custom_profile_fields",
-    "custom_roles",
     "donation_max_amount",
     "donation_min_amount",
     "gender_options",
@@ -129,7 +128,7 @@ ALL_FEATURE_FLAGS = {
 # What a real first install starts with, and it is meant to be this short: a club
 # opts into each module deliberately. Documented in
 # docs/en/self-hosting/feature-flags.md.
-FRESH_INSTALL_FLAGS = {"custom_roles", "gender_options"}
+FRESH_INSTALL_FLAGS = {"gender_options"}
 
 
 def _features(db) -> dict:
@@ -175,8 +174,8 @@ class TestFeatureFlagSeeding:
         assert (f["booking_window_days"], f["booking_cancellation_deadline_minutes"]) == (14, 1440)
 
     def test_seeding_features_leaves_flags_it_does_not_name_alone(self, db):
-        """`custom_roles` and `gender_options` come from the base install, and a
-        later release adding a key must not be silently dropped on a re-seed."""
+        """`gender_options` comes from the base install, and a later release
+        adding a key must not be silently dropped on a re-seed."""
         _base_install(db)
         org = db.query(OrganizationSettings).filter(OrganizationSettings.id == 1).first()
         org.features = {**org.features, "something_a_later_release_added": "kept"}
@@ -186,7 +185,6 @@ class TestFeatureFlagSeeding:
         f = _features(db)
 
         assert f["something_a_later_release_added"] == "kept"
-        assert f["custom_roles"] is True
         assert len(f["gender_options"]) == 5
 
     def test_the_demo_entry_point_reaches_the_feature_seeder(self, db):

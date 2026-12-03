@@ -1,13 +1,13 @@
 """Invitation endpoints: admin-side issuing, and the public accept pair (#63).
 
 **A module of its own rather than more routes in ``roles.py``, and that is
-decision 11 made structural.** Every route on the users router there opens with
-``require_custom_roles_enabled``, so an invitation route written beside them
-would inherit the gate by habit or by a later router-level dependency.
-Switching ``custom_roles`` off would then remove the only in-app way to add a
-second super admin, reintroducing through an unrelated toggle the exact single
-point of failure invitations exist to close. Inviting a user is not a custom
-role, so these mount outside that gate and stay outside it.
+decision 11 made structural.** When this was written, every route on the users
+router there opened with a ``custom_roles`` feature gate, and an invitation
+route beside them would have inherited it by habit or by a later router-level
+dependency — removing the only in-app way to add a second super admin, the
+exact single point of failure invitations exist to close. That flag has since
+been retired, but the split keeps who-may-invite a question these routes answer
+alone, never one inherited from role authoring.
 
 ``invitations_router`` carries the ``/users`` prefix, so the admin route is
 ``/users/invitations`` as designed; FastAPI is happy to have two routers share a
@@ -123,11 +123,11 @@ def assignable_roles(
     """The roles this caller may invite someone into.
 
     Served here rather than taken from ``GET /roles``, and that is the rest of
-    decision 11. That endpoint sits behind ``custom_roles``; a picker fed from
-    it would leave an install with the flag off able to list and revoke
-    invitations but never to issue one, which is the single point of failure
-    this feature closes, arriving through a data dependency instead of a hidden
-    tab.
+    decision 11. That endpoint answers to ``roles.read`` and returns the full
+    authoring view; this one answers to ``users.write`` with the two fields a
+    picker needs, so issuing an invitation never depends on the role-authoring
+    surface. (Originally the stronger reason was the ``custom_roles`` gate on
+    ``GET /roles``, retired since.)
 
     Filtered by the same ``is_assignable_by`` the write path enforces, so the
     form cannot offer a role the POST would refuse.

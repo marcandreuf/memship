@@ -109,41 +109,40 @@ and tears down. It serves the build the way the image does — the standalone
 server, not `next start`, which Next refuses to combine with
 `output: "standalone"` and which served a build no deployment runs (#206).
 
-**`cypress/e2e/roles/` runs on a worker of its own.** `run-parallel.sh` splits
-the suite in two: the `roles/` specs run serially on one pinned worker, and
-everything else shares the remaining threads. The default count of 4 therefore
-means one pinned worker beside a three-thread pool, not a four-way pool.
+**One pool of workers, and the invariant that keeps it safe.** A spec that
+mutates global `organization_settings` — a feature flag, a locale, anything on
+the single `id = 1` row — is mutating state every other worker can see. The
+pool is only safe while every such spec is a *monotonic enabler*:
+`if aria-checked !== "true"`, click, Save, leave it on. Off-to-on cannot break
+a concurrent reader, because every spec that reads those features wants them
+on. The backend helps: `features` is a sparse merge, not a replace
+(`settings.py:116`), so two specs enabling different flags cannot clobber each
+other, and `communications.cy.ts` asserts exactly that. **Audited 2026-11-11,
+re-verified 2026-11-20 and 2026-11-23; since 2026-12-03 every writer is a
+monotonic enabler and the whole suite shares one pool.**
 
-The pinning is load-bearing, not tidiness. `roles-feature-flag.cy.ts` turns
-`features.custom_roles` off inside its tests and restores it only in
-`afterEach`. That flag is global `organization_settings` state, not per-worker:
-while it is off, `showUsersTab` in `app/[locale]/(portal)/settings/page.tsx` is
-false and the Accounts tab is gone for **every** session. A concurrent
-`role-assignment.cy.ts` then timed out reaching that tab and passed only on
-retry (#216). A cypress-parallel thread runs one `cypress run` over its whole
-list, so a thread is genuine serialisation — which is what makes this a fix and
-not a reshuffle.
+Two specs read like exceptions and are not. `settings/seat-mails-guard.cy.ts`,
+added by #591, clicks a communications toggle that is on — but it enables the
+three seat mails in `before`, and the switch-off it attempts is *refused by the
+product*, so the flag is still on afterwards; the spec says so in its own
+header. `bookings/pay-to-confirm.cy.ts`, added by #603, switches the bookings
+module and the three booking mails on through the API and never off.
 
-**The general rule this encodes:** a spec that mutates global
-`organization_settings` — a feature flag, a locale, anything on the single
-`id = 1` row — is mutating state every other worker can see. It needs to be
-confined to the pinned worker alongside every spec that reads what it touches,
-or it will surface as an unrelated spec failing intermittently somewhere else.
-**Audited 2026-11-11, re-verified 2026-11-20 and 2026-11-23, and `custom_roles` is the
-only one.**
-`settings/seat-mails-guard.cy.ts`, added by #591, reads like a second: it clicks a
-communications toggle that is on. It is not. It enables the three seat mails in
-`before`, and the switch-off it attempts is *refused by the product*, so the flag is
-still on afterwards; the spec says so in its own header. `bookings/pay-to-confirm.cy.ts`,
-added by #603, switches the bookings module and the three booking mails on through
-the API and never off. Every other spec that
-writes `organization_settings` is a *monotonic enabler*: `if aria-checked !== "true"`,
-click, Save, leave it on. Off-to-on cannot break a concurrent reader, because every
-spec that reads those features wants them on. `roles-feature-flag.cy.ts` is the sole
-spec that turns a flag **off**, which is what makes it the sole spec that needs
-pinning. The backend helps: `features` is a sparse merge, not a replace
-(`settings.py:116`), so two specs enabling different flags cannot clobber each other,
-and `communications.cy.ts` asserts exactly that.
+**A spec that switches a flag off needs a worker of its own, and until
+2026-12-03 one spec did.** `roles-feature-flag.cy.ts` turned
+`features.custom_roles` off inside its tests and restored it only in
+`afterEach`. While it was off, the Accounts tab was gone for **every** session;
+a concurrent `role-assignment.cy.ts` timed out reaching that tab and passed
+only on retry (#216). So `run-parallel.sh` ran the whole `roles/` directory
+serially on one pinned `cypress run` beside the pool — a cypress-parallel
+thread runs one `cypress run` over its whole list, so a thread is genuine
+serialisation, which is what made that a fix and not a reshuffle. Retiring the
+`custom_roles` flag deleted that spec, and the pinning went with it: the
+default 4 threads are now a four-way pool. If a flag-off spec ever returns, it
+needs the pinned worker back, confined there alongside every spec that reads
+what it touches — `run-parallel.sh`'s git history before the retirement has the
+exact shape — or it will surface as an unrelated spec failing intermittently
+somewhere else.
 
 **Serialising more specs is therefore not the fix for most flakes here**, and the
 four found so far prove it. All were specs asserting something only true when the
@@ -154,7 +153,8 @@ correctly has no Send reminder button. Pinning fixes neither, because the
 contaminating data outlives the spec that wrote it whatever the schedule.
 
 The third, on 2026-11-20, makes the point sharper because **it was on the pinned
-worker the whole time**. `roles-feature-flag.cy.ts` toggled `custom_roles` off and
+worker the whole time**. `roles-feature-flag.cy.ts` (since deleted with the flag
+it exercised) toggled `custom_roles` off and
 immediately on again, then asserted both tabs had returned. The switch disables
 itself while the write is in flight (`roles-settings.tsx:94`,
 `updateSettings.isPending`), so the second click landed on a disabled control and was
@@ -174,7 +174,15 @@ worker publishes for the length of its spec, as the #591 pay-to-confirm specs do
 pushed it to page 2. Publishing one extra activity reproduced it every time; the spec
 now opens the list filtered by name.
 
-**Current size, measured 2026-12-01: 62 spec files, 373 tests**, after #518 added
+**Current size, measured 2026-12-03: 61 spec files, 370 tests**, after the
+`custom_roles` retirement deleted `roles/roles-feature-flag.cy.ts` (3 tests)
+and the pinned worker with it. One clean `test:parallel:prod` run on the final
+code, the first as a four-way pool: 7:24, 7:48, 8:08 and 8:42 across the
+workers, **370/370 with no screenshots**. The roles specs that used to take the
+pinned worker ~4:30 of serial time now sit inside the pool, and the spread
+(1:18 over four workers) is inside what identical runs have shown before.
+
+Previous measurement, 2026-12-01: 62 spec files, 373 tests, after #518 added
 `roles/account-lock.cy.ts`. One clean `test:parallel:prod` run on the final code:
 7:11, 7:15 and 7:33 on the pool workers and 4:36 on the pinned one, **373/373
 with no screenshots**.
@@ -184,7 +192,7 @@ the number. It read 58 files and 348 tests from 2026-11-23, and the previous
 session's journal said 59 and 368; the tree held 61 files before #518 added one.
 So specs landed without anyone re-measuring, twice. If this paragraph disagrees
 with `find cypress/e2e -name '*.cy.ts' | wc -l`, trust the find and fix the
-paragraph: a count nobody re-takes is how the pinned worker's cost stops being
+paragraph: a count nobody re-takes is how the suite's real cost stops being
 checked, which is the only reason these numbers are recorded at all.
 
 Two runs that day failed before this one and neither was flakiness. The first
@@ -215,8 +223,9 @@ spread of 22 seconds over 25 more tests, so the eleven-minute worker was one
 scheduling and not a trend. Worth knowing before anyone tunes the thread count off
 a single run: the spread between identical runs has been wide enough to swallow the
 difference every time it has been measured.
-The pinned worker is still far inside the pool, nowhere near becoming the critical
-path, which is the number that decides whether the pinning is still free.
+The pinned worker stayed far inside the pool through its last run, nowhere near
+the critical path — the number that decided whether the pinning was still free,
+until retiring the flag made the question moot.
 
 Previous measurement, 2026-11-20: 56 spec files, 333 tests, after #591 added seven
 pay-to-confirm specs. Two runs: 6:24, 6:50 and 6:50 on the pool with 3:10 pinned,

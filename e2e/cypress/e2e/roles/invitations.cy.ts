@@ -11,12 +11,6 @@
 // 409 on every run after it, which is #117's shape exactly: a spec that
 // depends on what an earlier run left behind.
 //
-// This spec reads `features.custom_roles` (the role picker is populated from
-// the roles API) but never writes it, so it is a monotonic reader and needs no
-// pinned worker. It lives under `roles/` because that is where the pinned
-// worker runs, beside `roles-feature-flag.cy.ts`, which turns that flag off
-// inside its tests.
-//
 // Only the copy-link delivery path is exercised. The dev stack has no mail
 // transport, which is the state decision 4 was written for, and asserting an
 // actual send needs a mailbox the suite does not have — the integration tests

@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/first-setup.md -->
-<!-- source-hash: 2fb465828f87 -->
+<!-- source-hash: 368d33c25d50 -->
 
 # Configuració inicial
 
@@ -91,9 +91,7 @@ altra persona està desactivada i marcada com a exclusiva del superadministrador
 no pot atorgar un rol que no té. Memship també es nega a retirar l'últim superadministrador, així
 que no pots deixar la instància sense accés degradant-te a tu mateix.
 
-Convidar continua disponible encara que l'interruptor **Rols personalitzats** estigui desactivat,
-que és el que amaga les pestanyes Rols i Comptes del costat. Mira
-[Rols i permisos](../reference/roles-and-permissions.md).
+Les regles completes són a [Rols i permisos](../reference/roles-and-permissions.md).
 
 ## Recuperar la contrasenya del superadministrador
 

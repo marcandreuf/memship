@@ -13,20 +13,17 @@ import {
   type RoleInput,
 } from "../services/roles-api";
 
-/** The whole roles API 404s while `features.custom_roles` is off — pass
- *  `enabled` from the flag rather than letting every screen retry a 404. */
-export function usePermissionCatalog(enabled = true) {
+export function usePermissionCatalog() {
   return useQuery({
     queryKey: ["permissions"],
     queryFn: listPermissions,
-    enabled,
     // The catalog is a code constant; it cannot change while the tab is open.
     staleTime: Infinity,
   });
 }
 
-export function useRoles(enabled = true) {
-  return useQuery({ queryKey: ["roles"], queryFn: listRoles, enabled });
+export function useRoles() {
+  return useQuery({ queryKey: ["roles"], queryFn: listRoles });
 }
 
 export function useCreateRole() {
@@ -59,11 +56,10 @@ export function useDeleteRole() {
   });
 }
 
-export function useUserAccounts(q?: string, roleId?: number, enabled = true) {
+export function useUserAccounts(q?: string, roleId?: number) {
   return useQuery({
     queryKey: ["user-accounts", q ?? "", roleId ?? null],
     queryFn: () => listUsers(q, roleId),
-    enabled,
   });
 }
 

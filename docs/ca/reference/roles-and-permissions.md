@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: 611e76ef68ea -->
+<!-- source-hash: fc9d7bc11bcf -->
 
 # Rols i permisos
 
@@ -30,10 +30,6 @@ poden donar a un rol personalitzat. Un rol només es pot eliminar quan cap compt
 A **Configuració → Comptes**, els administradors assignen rols als comptes existents. Ningú no pot
 assignar un rol amb més permisos dels que té, només un superadministrador assigna el rol
 **Super Admin**, i no es pot retirar l'últim.
-
-L'interruptor **Rols personalitzats** de **Configuració → Rols** mostra o amaga la creació de rols
-i la pestanya **Comptes**. Està activat en una instal·lació nova. Desactivar-lo no desactiva els
-permisos: cada compte continua limitat als dels seus rols.
 
 ## Invitacions
 
@@ -68,10 +64,6 @@ Si l'adreça **ja pertany a un compte verificat**, la invitació es rebutja anom
 compte: aquella persona ja pot entrar, així que el que es busca és un canvi de rol a
 **Configuració → Comptes**. Si pertany a un **compte sense verificar**, un registre abandonat,
 aquell compte s'elimina i la invitació continua endavant.
-
-Les invitacions **no** depenen de l'interruptor **Rols personalitzats**, a diferència de les
-pestanyes Rols i Comptes del costat: desactivar-lo no ha de treure mai l'única manera d'afegir un
-segon superadministrador des de l'aplicació.
 
 ## Bloquejar un compte
 

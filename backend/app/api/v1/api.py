@@ -83,11 +83,9 @@ api_router.include_router(roles.router)
 # that route and answer 422 on the parse. FastAPI resolves in registration
 # order, so the literal path has to be mounted first.
 #
-# Separate from that router, rather than more routes on it, because every route
-# there opens with ``require_custom_roles_enabled``. Switching that flag off
-# must not remove the only in-app way to add a second super admin, which would
-# reintroduce through an unrelated toggle the single point of failure
-# invitations exist to close (#63, decision 11).
+# Separate from that router, rather than more routes on it, by #63 decision 11:
+# inviting a user is its own authority question, answered by these routes alone
+# rather than inherited from whatever guards role authoring picks up.
 api_router.include_router(invitations.invitations_router)
 api_router.include_router(invitations.public_invitations_router)
 api_router.include_router(roles.users_router)
