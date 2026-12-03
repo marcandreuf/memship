@@ -1,8 +1,6 @@
 {
   "roles": {
     "tab": "Roles",
-    "enabled": "Custom roles",
-    "enabledDesc": "Lets you define tailored roles and assign them to accounts. Permissions stay in force even when this is off.",
     "title": "Roles and permissions",
     "description": "Define what each kind of account can do. Only the super admin authors roles; administrators assign them.",
     "create": "Create role",

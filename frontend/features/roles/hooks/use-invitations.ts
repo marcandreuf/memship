@@ -10,16 +10,12 @@ import {
   revokeInvitation,
 } from "../services/invitations-api";
 
-/** Unlike the rest of this feature, invitations are **not** behind
- *  `features.custom_roles`, so these take no `enabled` flag. Switching that
- *  toggle off must not remove the only in-app way to add a second super admin
- *  (#63, decision 11). */
 export function useInvitations() {
   return useQuery({ queryKey: ["invitations"], queryFn: listInvitations });
 }
 
-/** The roles this caller may confer. Served outside the `custom_roles` gate,
- *  so the picker still works on an install with that flag off. */
+/** The roles this caller may confer, projected for the picker (#63,
+ *  decision 11). */
 export function useAssignableRoles() {
   return useQuery({
     queryKey: ["invitations", "assignable-roles"],

@@ -1,8 +1,6 @@
 {
   "roles": {
     "tab": "Roles",
-    "enabled": "Roles personalizados",
-    "enabledDesc": "Permite definir roles a medida y asignarlos a las cuentas. Los permisos siguen activos aunque esto esté desactivado.",
     "title": "Roles y permisos",
     "description": "Define qué puede hacer cada tipo de cuenta. Solo el superadministrador crea roles; los administradores los asignan.",
     "create": "Crear rol",

@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: 611e76ef68ea -->
+<!-- source-hash: fc9d7bc11bcf -->
 
 # Roles and permissions
 
@@ -31,10 +31,6 @@ role. A role can only be deleted when no account holds it.
 In **Settings → Accounts**, administrators assign roles to existing accounts. Nobody can assign
 a role with more permissions than they have, only a superadmin assigns the **Super Admin** role,
 and the last one cannot be removed.
-
-The **Custom roles** switch in **Settings → Roles** shows or hides role authoring and the
-**Accounts** tab. It is on in a new installation. Turning it off does not turn permissions off:
-every account stays limited to those of its roles.
 
 ## Invitations
 
@@ -68,10 +64,6 @@ If the address **already belongs to a verified account**, the invitation is refu
 that account: that person can already sign in, so what is wanted is a role change in
 **Settings → Accounts**. If it belongs to an **unverified account**, an abandoned sign-up, that
 account is deleted and the invitation goes ahead.
-
-Invitations do **not** depend on the **Custom roles** switch, unlike the Roles and Accounts tabs
-beside them: turning it off must never remove the only way to add a second superadmin from
-inside the app.
 
 ## Locking an account
 

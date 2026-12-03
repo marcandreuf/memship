@@ -2,19 +2,18 @@
 # Run cypress tests in parallel
 # Usage: ./scripts/run-parallel.sh [threads]
 #
-# `cypress/e2e/roles/` gets a worker of its own and runs serially on it.
-#
-# `roles-feature-flag.cy.ts` turns `features.custom_roles` off inside its tests
-# and restores it only in `afterEach`. That flag is global `organization_settings`
-# state, not per-worker: while it is off, `showUsersTab` in the settings page is
-# false and the Accounts tab is absent for *every* session. A `role-assignment.cy.ts`
-# running on another worker then times out on `cy.contains("button", "Accounts")`
-# in its `beforeEach` and passes only on retry — observed 2026-09-16, the two
-# specs overlapping between 08:27:57 and 08:28:20. See #58 and #117.
-#
-# Nothing outside `roles/` reads the flag, so confining that directory to a
-# single serial worker is enough; the rest of the suite keeps the remaining
-# threads and the wall clock is unchanged.
+# Every worker shares one database, so one pool is only safe while every spec
+# that writes global `organization_settings` state is a monotonic enabler:
+# off-to-on, then left on. A spec that switches a flag *off* makes that state
+# vanish for every concurrent session — a worker elsewhere then times out on a
+# tab that no longer exists and passes only on retry (#216, observed 2026-09-16).
+# The last such spec, `roles-feature-flag.cy.ts`, kept the whole `roles/`
+# directory serialized on a pinned worker until the flag it exercised,
+# `custom_roles`, was retired. If a flag-off spec ever returns,
+# bring the pinned worker back with it: run that spec's directory serially on
+# one `npx cypress run` beside the pool (see this file's history before the
+# retirement for the exact shape), because a cypress-parallel thread is genuine
+# serialisation and a second reporter would corrupt the pool's summary.
 #
 # Every run starts from a freshly seeded dataset, and fails if it leaves any
 # screenshot. See the reseed block and `finish()` below.
@@ -90,56 +89,13 @@ finish() {
   exit "$code"
 }
 
-ROLES_SPECS=$(find cypress/e2e/roles -name "*.cy.ts" -type f 2>/dev/null | sort | tr '\n' ' ')
-POOL_SPECS=$(find cypress/e2e -name "*.cy.ts" -type f -not -path "cypress/e2e/roles/*" | sort | tr '\n' ' ')
+ALL_SPECS=$(find cypress/e2e -name "*.cy.ts" -type f | sort | tr '\n' ' ')
 
-ROLES_COUNT=$(echo $ROLES_SPECS | wc -w)
-POOL_COUNT=$(echo $POOL_SPECS | wc -w)
-
-# One thread means one process: hand everything to the pool, where the roles
-# specs are serial with the rest by construction.
-if [ "$THREADS" -le 1 ] || [ "$ROLES_COUNT" -eq 0 ]; then
-  ALL_SPECS=$(find cypress/e2e -name "*.cy.ts" -type f | sort | tr '\n' ' ')
-  echo "Running $(echo $ALL_SPECS | wc -w) spec files with $THREADS thread(s)..."
-  echo ""
-  set +e
-  npx cypress-parallel -s cypress:run -t "$THREADS" --spec $ALL_SPECS
-  ALL_EXIT=$?
-  set -e
-  finish "$ALL_EXIT"
-fi
-
-POOL_THREADS=$((THREADS - 1))
-ROLES_LOG=$(mktemp -t cypress-roles-XXXXXX.log)
-
-echo "Running $POOL_COUNT spec files in parallel with $POOL_THREADS threads,"
-echo "plus $ROLES_COUNT roles spec files serially on a pinned worker..."
+echo "Running $(echo $ALL_SPECS | wc -w) spec files with $THREADS thread(s)..."
 echo ""
-
-# Started first so cypress-parallel's own `cleanResultsPath()` cannot race the
-# pinned worker. The pinned worker deliberately uses cypress's default reporter:
-# cypress-parallel's reporters write `runner-results/` and the weights file from
-# `$PWD`, and a second writer there would corrupt the pool's summary.
-(
-  sleep 2
-  npx cypress run --spec "$(echo $ROLES_SPECS | tr ' ' ',')"
-) > "$ROLES_LOG" 2>&1 &
-ROLES_PID=$!
 
 set +e
-npx cypress-parallel -s cypress:run -t "$POOL_THREADS" --spec $POOL_SPECS
-POOL_EXIT=$?
-
-wait "$ROLES_PID"
-ROLES_EXIT=$?
+npx cypress-parallel -s cypress:run -t "$THREADS" --spec $ALL_SPECS
+ALL_EXIT=$?
 set -e
-
-echo ""
-echo "===================== pinned roles worker ====================="
-cat "$ROLES_LOG"
-rm -f "$ROLES_LOG"
-
-if [ "$POOL_EXIT" -ne 0 ]; then
-  finish "$POOL_EXIT"
-fi
-finish "$ROLES_EXIT"
+finish "$ALL_EXIT"

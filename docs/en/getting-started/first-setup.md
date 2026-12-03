@@ -83,8 +83,7 @@ disabled and labelled as super-admin-only, because an account cannot grant a rol
 hold. Memship also refuses to remove the last super admin, so you cannot lock the instance out
 by demoting yourself.
 
-Inviting stays available even with the **Custom roles** switch off, which hides the Roles and
-Accounts tabs beside it. See [Roles and permissions](../reference/roles-and-permissions.md).
+See [Roles and permissions](../reference/roles-and-permissions.md) for the full rules.
 
 ## Recovering the super admin password
 

@@ -11,12 +11,9 @@
 //
 // **It only ever touches `lock-target@`**, an account the seed creates for this
 // spec and nothing else, exactly as `role-assignment@` exists for #185. A lock
-// is per-user state rather than a global setting, so it needs no pinned worker,
-// but locking a shared account would stop every other worker signing in as it.
-// That is the #185 race in a form that fails harder.
-//
-// It reads `features.custom_roles` and never writes it, so it is a monotonic
-// reader like `invitations.cy.ts`.
+// is per-user state rather than a global setting, so it is safe beside the
+// other workers, but locking a shared account would stop every one of them
+// signing in as it. That is the #185 race in a form that fails harder.
 describe("Roles — the account lock", { tags: ["@roles"] }, () => {
   const target = "lock-target@examplee6e3b1.com";
   const password = "TestLockTarget1!";

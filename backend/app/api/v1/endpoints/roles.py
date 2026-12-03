@@ -20,18 +20,10 @@ from app.domains.auth.schemas import (
     UserLockUpdate,
     UserRolesUpdate,
 )
-from app.domains.organizations.models import OrganizationSettings
 
 router = APIRouter(prefix="/roles", tags=["roles"])
 permissions_router = APIRouter(prefix="/permissions", tags=["roles"])
 users_router = APIRouter(prefix="/users", tags=["users"])
-
-
-def require_custom_roles_enabled(db: Session) -> None:
-    org = db.query(OrganizationSettings).filter(OrganizationSettings.id == 1).first()
-    features = (org.features or {}) if org else {}
-    if not features.get("custom_roles"):
-        raise HTTPException(status_code=404, detail="Not found")
 
 
 def _to_read(db: Session, role: Role, caller: User) -> RoleRead:
@@ -52,7 +44,6 @@ def list_permissions(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("roles.read")),
 ):
-    require_custom_roles_enabled(db)
     return [
         PermissionRead(
             key=p.key,
@@ -71,7 +62,6 @@ def list_roles(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("roles.read")),
 ):
-    require_custom_roles_enabled(db)
     roles = db.query(Role).order_by(Role.is_system.desc(), Role.name).all()
     return [_to_read(db, r, current_user) for r in roles]
 
@@ -82,7 +72,6 @@ def get_role(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("roles.read")),
 ):
-    require_custom_roles_enabled(db)
     return _to_read(db, get_or_404(db, Role, role_id), current_user)
 
 
@@ -92,7 +81,6 @@ def create_role(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("roles.write")),
 ):
-    require_custom_roles_enabled(db)
     try:
         role = role_service.create_role(
             db, name=data.name, description=data.description,
@@ -124,7 +112,6 @@ def update_role(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("roles.write")),
 ):
-    require_custom_roles_enabled(db)
     role = get_or_404(db, Role, role_id)
     try:
         role_service.update_role(
@@ -159,7 +146,6 @@ def delete_role(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("roles.write")),
 ):
-    require_custom_roles_enabled(db)
     role = get_or_404(db, Role, role_id)
     try:
         role_service.delete_role(db, role, actor=current_user)
@@ -182,7 +168,6 @@ def list_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("users.read")),
 ):
-    require_custom_roles_enabled(db)
     query = db.query(User)
     if role_id is not None:
         query = query.filter(User.roles.any(Role.id == role_id))
@@ -197,7 +182,6 @@ def get_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("users.read")),
 ):
-    require_custom_roles_enabled(db)
     return _user_item(get_or_404(db, User, user_id))
 
 
@@ -208,7 +192,6 @@ def replace_user_roles(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("users.write")),
 ):
-    require_custom_roles_enabled(db)
     user = get_or_404(db, User, user_id)
     try:
         role_service.replace_user_roles(db, user, data.role_ids, caller=current_user)
@@ -261,7 +244,6 @@ def set_user_locked(
     lock out the person holding it is a foot-gun, and an ordinary admin who did
     it would need a super admin to undo it.
     """
-    require_custom_roles_enabled(db)
     user = get_or_404(db, User, user_id)
 
     if is_super_admin(user):

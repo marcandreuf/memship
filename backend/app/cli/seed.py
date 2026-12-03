@@ -261,9 +261,6 @@ def create_org_settings(db, details: dict, address: dict | None = None) -> None:
         invoice_annual_reset=True,
         default_vat_rate=21.00,
         features={
-            # On out of the box: the permission layer is always active, and
-            # hiding the only screen that can retune it helps nobody.
-            "custom_roles": True,
             "gender_options": [
                 {"value": "male", "label_es": "Hombre", "label_ca": "Home", "label_en": "Male"},
                 {"value": "female", "label_es": "Mujer", "label_ca": "Dona", "label_en": "Female"},

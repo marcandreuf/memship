@@ -418,7 +418,6 @@ CANONICAL = {
     "bookings": True,
     "communications": True,
     "custom_profile_fields": True,
-    "custom_roles": True,
     "member_card": True,
     # Action gate — 403 when off.
     "public_registration": True,
@@ -599,12 +598,12 @@ class TestUnrecognisedKeysAreRefusedOnSave:
         "features",
         [
             pytest.param({}, id="nothing-at-all"),
-            pytest.param({"custom_roles": True}, id="a-single-key"),
+            pytest.param({"communications": True}, id="a-single-key"),
         ],
     )
     def test_absence_stays_legitimate(self, client, db, features):
         """The rule is "an unknown key is refused", never "all known keys are
-        required". A fresh `seed --test` stores fifteen of the twenty-one and the
+        required". A fresh `seed --test` stores fourteen of the twenty and the
         rest resolve through their read-side defaults."""
         _org(db, {})
         client.cookies.update(_auth_cookie(_admin(db, f"abs-{len(features)}")))
@@ -626,12 +625,12 @@ class TestUnrecognisedKeysAreRefusedOnSave:
         client.cookies.update(_auth_cookie(_admin(db, "stray")))
 
         response = client.put(
-            "/api/v1/settings/", json={"features": {"custom_roles": False}}
+            "/api/v1/settings/", json={"features": {"communications": False}}
         )
 
         assert response.status_code == 200, response.text
         features = response.json()["features"]
-        assert features["custom_roles"] is False
+        assert features["communications"] is False
         assert features["legacy_flag_nobody_remembers"] is True, (
             "the stray was dropped; #494 decided to leave stored keys alone"
         )
@@ -650,7 +649,7 @@ class TestUnrecognisedKeysAreRefusedOnSave:
         was doing exactly this and was fixed alongside #494; this test is what
         stops the pattern coming back silently.
         """
-        _org(db, {"legacy_flag_nobody_remembers": True, "custom_roles": True})
+        _org(db, {"legacy_flag_nobody_remembers": True, "communications": True})
         client.cookies.update(_auth_cookie(_admin(db, "stray-replay")))
 
         stored = client.get("/api/v1/settings/").json()["features"]

@@ -38,7 +38,7 @@ def _org(db):
             currency="EUR", date_format="DD/MM/YYYY", brand_color="#0083ad",
         )
         db.add(org)
-    org.features = {"custom_roles": True, "bookings": True}
+    org.features = {"bookings": True}
     db.flush()
     return org
 

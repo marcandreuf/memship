@@ -208,9 +208,8 @@ class InvitationCreate(BaseModel):
 class AssignableRole(BaseModel):
     """A role the caller may confer, for the invitation form's picker.
 
-    Deliberately not ``RoleRead``: this is served outside the ``custom_roles``
-    gate, so it carries the two fields a picker needs and nothing about
-    permissions or assignment counts.
+    Deliberately not ``RoleRead``: it carries the two fields a picker needs
+    and nothing about permissions or assignment counts.
     """
 
     id: int

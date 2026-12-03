@@ -34,7 +34,6 @@ MODULE_GATE_KEYS = frozenset(
         "bookings",
         "communications",
         "custom_profile_fields",
-        "custom_roles",
         "member_card",
     }
 )

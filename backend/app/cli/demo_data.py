@@ -416,7 +416,7 @@ def seed_demo_features(db) -> None:
     """Switch on the modules a running club would use, on the demo path only.
 
     Merged into what is already there rather than assigned over it, so the keys
-    this does *not* name — ``custom_roles``, ``gender_options``, anything a later
+    this does *not* name — ``gender_options``, anything a later
     release adds — are left as the base install wrote them. The keys it does name
     are set to the demo values on every run, which is what makes ``--demo``
     reproducible rather than dependent on what the last person clicked.

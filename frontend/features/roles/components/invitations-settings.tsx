@@ -46,16 +46,9 @@ function detailOf(error: unknown): string | null {
 
 /** Settings → Invitations.
  *
- *  Shown whether or not `features.custom_roles` is on, unlike the Roles and
- *  Users tabs beside it. Inviting someone is not a custom role, and hiding
- *  this behind that toggle would remove the only in-app way to add a second
- *  super admin (#63, decision 11).
- *
- *  The role picker is fed by `useAssignableRoles`, which the invitations router
- *  serves, not by `/roles`, which that flag gates. Sourcing it from `/roles`
- *  would leave an install with the flag off able to list and revoke but never
- *  to issue — the same single point of failure decision 11 closes, arriving
- *  through a data dependency instead of a hidden tab.
+ *  The role picker is fed by `useAssignableRoles`, which the invitations
+ *  router serves, not by `/roles` (#63, decision 11): issuing an invitation
+ *  answers to `users.write` alone, never to the role-authoring surface.
  */
 export function InvitationsSettings() {
   const t = useTranslations();
