@@ -176,18 +176,27 @@ def create_invitation(
                 "keys": sorted(exc.refusal.keys),
             },
         )
+    # The lifecycle refusals below travel as structured codes too (#666), so
+    # every message an administrator reads is chosen client-side in their
+    # locale. The statuses are unchanged; only the detail shape moved.
     except AddressHasVerifiedAccount as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"{e} already has an account. Change their role instead.",
+            detail={"code": "address_has_account", "email": str(e)},
         )
     except InvitationAlreadyPending:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="That address already has a pending invitation. Resend or revoke it.",
+            detail={"code": "invitation_pending"},
         )
-    except InvitationError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except InvitationError:
+        # Today the base class is raised for one thing only: a role_id that
+        # matches no role, a race the picker cannot produce. A new refusal
+        # subclass gets its own handler and code above, never this one.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "unknown_role"},
+        )
 
     result = _issue_and_deliver(db, invitation, token)
     db.commit()
@@ -204,7 +213,7 @@ def resend_invitation(
     if invitation.accepted_at is not None or invitation.revoked_at is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only a pending invitation can be resent",
+            detail={"code": "invitation_not_pending"},
         )
     token = invitation_service.resend_invitation(db, invitation)
     result = _issue_and_deliver(db, invitation, token)
@@ -223,7 +232,7 @@ def revoke_invitation(
     if invitation.accepted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="That invitation has already been accepted",
+            detail={"code": "invitation_already_accepted"},
         )
     invitation_service.revoke_invitation(db, invitation)
     db.commit()

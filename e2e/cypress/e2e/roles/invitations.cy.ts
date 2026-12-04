@@ -130,7 +130,8 @@ describe("Roles — invitations", { tags: ["@roles"] }, () => {
     cy.get('[data-testid="invitation-submit"]').click();
 
     // Decision 12: that person has a way in already, so what is wanted is a
-    // role change. The toast carries the server's own sentence.
+    // role change. The server answers the `address_has_account` code (#666)
+    // and the toast is the client's locale copy for it.
     cy.contains("already has an account").should("be.visible");
   });
 });
