@@ -69,11 +69,19 @@ describe("Payment Reminders — receipt detail (admin)", () => {
     // database, it sorted first here on 2026-11-11, and the spec failed on a
     // page that correctly has no Send reminder button: you do not chase a
     // refund. Nothing about the ordering was wrong, the assumption was.
+    //
+    // "Emitted invoice" is still not enough, one step further on: an *activity*
+    // receipt can stop being emitted between this query and the click, because
+    // the pay-to-confirm specs cancel the activity they built in their `after`
+    // hook and the cancellation takes its receipts with it. That landed here on
+    // 2026-12-04 as a Cancelled page with no Send reminder button. Membership
+    // receipts are the rows no concurrent spec cancels, so ask for those —
+    // the same lesson as eligibility-rules 8.5, on the billing side.
     cy.request({
-      url: `${API_URL}/receipts?status=emitted&document_type=invoice&per_page=1`,
+      url: `${API_URL}/receipts?status=emitted&document_type=invoice&origin=membership&per_page=1`,
     }).then((resp) => {
       const receipt = resp.body.items[0];
-      expect(receipt, "an emitted invoice to remind").to.exist;
+      expect(receipt, "an emitted membership invoice to remind").to.exist;
       cy.visit(`/en/receipts/${receipt.id}`);
     });
     cy.url().should("match", /\/receipts\/\d+/);
