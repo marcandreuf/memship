@@ -64,6 +64,8 @@ class CustomFieldDefinitionCreate(BaseModel):
 class CustomFieldDefinitionUpdate(BaseModel):
     """`key` and `field_type` are absent by design — both are immutable."""
 
+    model_config = {"extra": "forbid"}
+
     label: NonBlank(100) | None = None
     labels: dict[str, str] | None = None
     help_text: str | None = Field(default=None, max_length=255)

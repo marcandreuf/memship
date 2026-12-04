@@ -140,11 +140,14 @@ class TestDefinitions:
             json={"key": "renamed", "field_type": "number", "label": "New label"},
             cookies=_auth_cookie(user),
         )
-        assert response.status_code == 200
+        # The immutable fields are absent from the update schema, and since
+        # #387 that means a 422 naming them, not a 200 that dropped them and
+        # applied the label anyway.
+        assert response.status_code == 422
         db.refresh(definition)
         assert definition.key == "shirt_size"
         assert definition.field_type == "text"
-        assert definition.label == "New label"
+        assert definition.label != "New label"
 
     def test_member_does_not_see_a_hidden_definition(self, client, db):
         _ensure_org(db)

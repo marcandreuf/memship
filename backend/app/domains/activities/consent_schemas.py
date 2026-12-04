@@ -17,6 +17,8 @@ class ActivityConsentCreate(BaseModel):
 
 
 class ActivityConsentUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     title: NonBlank(255) | None = None
     content: NonBlankText(10000) | None = None
     is_mandatory: bool | None = None

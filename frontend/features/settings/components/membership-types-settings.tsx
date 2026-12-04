@@ -130,7 +130,11 @@ export function MembershipTypesSettings() {
         max_age: ageOrNull(data.max_age),
       };
       if (editing) {
-        await updateMutation.mutateAsync({ id: editing.id, data: payload });
+        // `slug` is create-only. The dialog already hides the field when
+        // editing, but the form state still carries it, and since #387 the
+        // schema refuses what it will not write instead of discarding it.
+        const { slug: _createOnly, ...update } = payload;
+        await updateMutation.mutateAsync({ id: editing.id, data: update });
       } else {
         await createMembershipType(payload);
         queryClient.invalidateQueries({ queryKey: ["membership-types"] });

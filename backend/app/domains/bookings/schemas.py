@@ -53,6 +53,8 @@ class SpaceCreate(BaseModel):
 
 
 class SpaceUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(200) | None = None
     space_type: str | None = Field(default=None, max_length=50)
     description: str | None = None
@@ -138,6 +140,8 @@ class SpaceSlotCreate(BaseModel):
 
 
 class SpaceSlotUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     slot_date: date | None = None
     start_time: time | None = None
     end_time: time | None = None

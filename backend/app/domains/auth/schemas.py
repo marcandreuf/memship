@@ -147,6 +147,8 @@ class RoleCreate(BaseModel):
 
 
 class RoleUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(100) | None = None
     description: str | None = None
     permission_keys: list[str] | None = None
@@ -155,6 +157,8 @@ class RoleUpdate(BaseModel):
 
 
 class UserRolesUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     role_ids: list[int]
 
 

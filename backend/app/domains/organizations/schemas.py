@@ -84,6 +84,8 @@ class OrganizationBrandingResponse(BaseModel):
 
 
 class OrganizationSettingsUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     legal_name: str | None = Field(default=None, max_length=255)
     email: Email | None = None

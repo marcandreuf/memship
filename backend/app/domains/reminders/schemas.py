@@ -14,6 +14,8 @@ class ReminderCreate(BaseModel):
 
 
 class ReminderUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     content: NonBlankText(2000) | None = None
     due_date: date | None = None
     is_done: bool | None = None

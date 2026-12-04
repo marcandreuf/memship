@@ -616,6 +616,8 @@ def reject_member_registration(
 
 
 class ProfileUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     gender: str | None = Field(default=None, max_length=20)
     phone: str | None = Field(default=None, max_length=50)
 
@@ -705,6 +707,8 @@ def update_my_profile(
 
 
 class PaymentMethodUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     payment_method: str | None = Field(default=None, pattern=r"^(direct_debit|bank_transfer|cash|card)$")
     bank_iban: str | None = Field(default=None, max_length=34)
     bank_bic: str | None = Field(default=None, max_length=11)
