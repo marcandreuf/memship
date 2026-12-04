@@ -300,17 +300,3 @@ class StripeAdapter(PaymentProviderAdapter):
 
         return {"receipt_id": receipt.id}
 
-    def check_payment_status(self, session_id: str) -> dict:
-        """Check status of a Checkout Session."""
-        client = self._client()
-        session = client.v1.checkout.sessions.retrieve(session_id)
-        return {
-            "status": session.payment_status,  # paid, unpaid, no_payment_required
-            "payment_intent": session.payment_intent,
-        }
-
-    def create_invoice(self, receipt, member) -> dict:
-        raise NotImplementedError("Stripe Invoice flow deferred to v0.4.5")
-
-    def process_refund(self, payment_id: str, amount: float) -> dict:
-        raise NotImplementedError("Refund processing deferred — use Stripe Dashboard")

@@ -388,10 +388,3 @@ class RedsysAdapter(PaymentProviderAdapter):
             "payment_notifications": pending,
         }
 
-    def check_payment_status(self, payment_id: str) -> dict:
-        raise NotImplementedError("Redsys REST query API not in scope for v0.4.3")
-
-    def process_refund(self, payment_id: str, amount: float) -> dict:
-        raise NotImplementedError(
-            "Redsys refunds not in scope for v0.4.3 — use bank portal"
-        )

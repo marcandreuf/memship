@@ -1,12 +1,24 @@
-"""Abstract payment provider adapter interface.
+"""The payment-provider contract: what the product calls on every adapter.
 
-All payment providers implement this interface. In v0.4.1, only
-test_connection() is implemented (as local config validation).
-Real payment processing methods are implemented per provider
-starting from v0.4.2.
+Two surfaces are genuinely polymorphic, and they are all this base class
+declares. ``test_connection`` is called on whichever adapter the settings
+screen is probing (``payment_providers.py``), and the webhook pipeline
+(``webhooks.py``) runs ``verify_signature``, ``extract_event_id`` /
+``extract_event_type``, then ``handle_webhook`` on the adapter its registry
+returns, without knowing which provider it holds.
+
+Payment initiation is deliberately *not* part of the contract. The providers
+really do take different inputs: Stripe Checkout wants a currency and a
+customer id, Redsys wants a merchant URL, a method and a locale. The initiate
+endpoints in ``receipts.py`` are provider-aware and call each adapter's own
+``create_payment`` by keyword, so a common signature declared here matched no
+implementation and no call site (#357), which is worse than declaring none:
+it was the one artefact a third adapter would have been written against.
 """
 
 from abc import ABC, abstractmethod
+
+from sqlalchemy.orm import Session
 
 
 class PaymentProviderAdapter(ABC):
@@ -16,9 +28,8 @@ class PaymentProviderAdapter(ABC):
     def test_connection(self) -> dict:
         """Test provider credentials.
 
-        In v0.4.1, this performs local config validation only
-        (required fields, format checks). Real API pings are
-        added when each provider is implemented (v0.4.2+).
+        Adapters with a live API ping it; ``LocalValidationAdapter`` performs
+        local config validation only (required fields, format checks).
 
         Returns:
             ``{"success": bool, "errors": list[dict], "message": str | None}``.
@@ -27,31 +38,6 @@ class PaymentProviderAdapter(ABC):
             ``message`` carries text only the provider could produce — a live
             API's own words — which cannot be translated and is shown as-is.
         """
-
-    @abstractmethod
-    def create_payment(self, receipt, member) -> dict:
-        """Create a payment.
-
-        Returns:
-            {"redirect_url": str} for redirect-based providers, or
-            {"payment_id": str} for API-based providers.
-        """
-
-    @abstractmethod
-    def check_payment_status(self, payment_id: str) -> str:
-        """Check payment status.
-
-        Returns:
-            Status string (e.g. "paid", "pending", "failed").
-        """
-
-    @abstractmethod
-    def extract_event_id(self, event_data: dict) -> str:
-        """Extract the unique event ID from a verified webhook payload."""
-
-    @abstractmethod
-    def extract_event_type(self, event_data: dict) -> str:
-        """Extract the event type string from a verified webhook payload."""
 
     @abstractmethod
     def verify_signature(self, headers: dict, raw_body: bytes) -> dict:
@@ -69,27 +55,31 @@ class PaymentProviderAdapter(ABC):
         """
 
     @abstractmethod
-    def handle_webhook(self, request_data: dict) -> dict:
-        """Process webhook event.
-
-        Returns:
-            Parsed event data.
-        """
+    def extract_event_id(self, event_data: dict) -> str:
+        """Extract the unique event ID from a verified webhook payload."""
 
     @abstractmethod
-    def process_refund(self, payment_id: str, amount: float) -> dict:
-        """Process a refund.
+    def extract_event_type(self, event_data: dict) -> str:
+        """Extract the event type string from a verified webhook payload."""
+
+    @abstractmethod
+    def handle_webhook(self, db: Session, event_data: dict) -> dict:
+        """Apply a verified webhook event to the records it concerns.
 
         Returns:
-            Refund result dict.
+            A result dict for the webhook log — ``{"receipt_id": ...}`` for an
+            applied event, ``{"ignored": True, "reason": ...}`` for one the
+            adapter chooses not to act on.
         """
 
 
 class LocalValidationAdapter(PaymentProviderAdapter):
-    """Adapter that only performs local config validation.
+    """The fallback adapter for provider types with no real integration.
 
-    Used in v0.4.1 for all provider types. Validates required fields
-    and format rules without making external API calls.
+    Only ``test_connection`` is ever called on it: it validates required
+    fields and format rules without making external API calls. It can receive
+    no webhooks — ``webhooks.py`` registers real adapters only — so the
+    webhook surface below exists to satisfy the contract and says so.
     """
 
     def __init__(self, provider_type: str, config: dict):
@@ -102,14 +92,9 @@ class LocalValidationAdapter(PaymentProviderAdapter):
         errors = validate_provider_config(self.provider_type, self.config)
         return {"success": not errors, "errors": errors, "message": None}
 
-    def create_payment(self, receipt, member) -> dict:
+    def verify_signature(self, headers: dict, raw_body: bytes) -> dict:
         raise NotImplementedError(
-            f"Payment processing for '{self.provider_type}' is not yet implemented"
-        )
-
-    def check_payment_status(self, payment_id: str) -> str:
-        raise NotImplementedError(
-            f"Payment status check for '{self.provider_type}' is not yet implemented"
+            f"Webhook signature verification for '{self.provider_type}' is not yet implemented"
         )
 
     def extract_event_id(self, event_data: dict) -> str:
@@ -122,17 +107,7 @@ class LocalValidationAdapter(PaymentProviderAdapter):
             f"Event type extraction for '{self.provider_type}' is not yet implemented"
         )
 
-    def verify_signature(self, headers: dict, raw_body: bytes) -> dict:
-        raise NotImplementedError(
-            f"Webhook signature verification for '{self.provider_type}' is not yet implemented"
-        )
-
-    def handle_webhook(self, request_data: dict) -> dict:
+    def handle_webhook(self, db: Session, event_data: dict) -> dict:
         raise NotImplementedError(
             f"Webhook handling for '{self.provider_type}' is not yet implemented"
-        )
-
-    def process_refund(self, payment_id: str, amount: float) -> dict:
-        raise NotImplementedError(
-            f"Refund processing for '{self.provider_type}' is not yet implemented"
         )

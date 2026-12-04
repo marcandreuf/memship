@@ -43,12 +43,6 @@ class MockAdapter(PaymentProviderAdapter):
             raise ValueError("Invalid test signature")
         return json.loads(raw_body)
 
-    def create_payment(self, receipt, member) -> dict:
-        raise NotImplementedError
-
-    def check_payment_status(self, payment_id: str) -> str:
-        raise NotImplementedError
-
     def handle_webhook(self, db, event_data: dict) -> dict:
         event_type = event_data.get("type")
         event_id = event_data.get("id")
@@ -60,9 +54,6 @@ class MockAdapter(PaymentProviderAdapter):
         if event_type == "test.error":
             raise RuntimeError("Test handler error")
         return {"receipt_id": event_data.get("receipt_id")}
-
-    def process_refund(self, payment_id: str, amount: float) -> dict:
-        raise NotImplementedError
 
 
 # --- Helpers ---
