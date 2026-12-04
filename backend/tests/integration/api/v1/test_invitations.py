@@ -472,7 +472,9 @@ class TestCollisionsWithAnExistingAccount:
         r = _invite(client, boss, db, "already-in@examplee6e3b1.com", "admin")
 
         assert r.status_code == 409
-        assert "already-in@examplee6e3b1.com" in r.json()["detail"]
+        detail = r.json()["detail"]
+        assert detail["code"] == "address_has_account"
+        assert detail["email"] == "already-in@examplee6e3b1.com"
         assert db.query(Invitation).count() == 0
 
     def test_an_unverified_account_is_deleted_and_the_invite_proceeds(
@@ -591,13 +593,17 @@ class TestResendAndRevoke:
             json={"first_name": "Do", "last_name": "Ne", "password": "password123"},
         )
 
-        assert client.delete(
+        revoke = client.delete(
             f"/api/v1/users/invitations/{invitation_id}", cookies=_cookie(boss)
-        ).status_code == 400
-        assert client.post(
+        )
+        assert revoke.status_code == 400
+        assert revoke.json()["detail"]["code"] == "invitation_already_accepted"
+        resend = client.post(
             f"/api/v1/users/invitations/{invitation_id}/resend",
             cookies=_cookie(boss),
-        ).status_code == 400
+        )
+        assert resend.status_code == 400
+        assert resend.json()["detail"]["code"] == "invitation_not_pending"
 
     def test_a_revoked_invitation_cannot_be_resent(self, client, db):
         boss = _user(db, "super_admin")
@@ -613,6 +619,7 @@ class TestResendAndRevoke:
         )
 
         assert r.status_code == 400
+        assert r.json()["detail"]["code"] == "invitation_not_pending"
 
 
 class TestOneLiveInvitationPerAddress:
@@ -625,7 +632,7 @@ class TestOneLiveInvitationPerAddress:
         r = _invite(client, boss, db, "twice@examplee6e3b1.com", "member")
 
         assert r.status_code == 409
-        assert "pending" in r.json()["detail"].lower()
+        assert r.json()["detail"]["code"] == "invitation_pending"
 
     def test_a_revoked_one_does_not_block_a_fresh_invitation(self, client, db):
         """Why the index is partial: the revoked and accepted rows are kept as
@@ -651,6 +658,7 @@ class TestOneLiveInvitationPerAddress:
         r = _invite(client, boss, db, "Caps@Examplee6e3b1.com", "admin")
 
         assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "invitation_pending"
 
 
 class TestTheListing:
