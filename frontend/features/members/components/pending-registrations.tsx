@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Link } from "@/lib/i18n/routing";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -68,7 +69,22 @@ export function PendingRegistrations() {
                       {member.person.first_name} {member.person.last_name}
                     </Link>
                   </TableCell>
-                  <TableCell>{member.person.email ?? "—"}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{member.person.email ?? "—"}</span>
+                      {/* Approving an unconfirmed address is refused (#643),
+                          so the queue says so before the click (#653). `null`
+                          means no account at all, which approval accepts. */}
+                      {member.email_verified === false && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-500/50 text-amber-700 dark:text-amber-400"
+                        >
+                          {t("members.registration.emailUnconfirmed")}
+                        </Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>{member.membership_type_name ?? "—"}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">

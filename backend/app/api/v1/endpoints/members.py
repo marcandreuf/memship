@@ -6,16 +6,20 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.authorization import require_any_permission, require_permission, user_has
 from app.core.config import settings
+from app.api.v1.endpoints.auth import _verification_url
 from app.core.email import (
     TRANSIENT_FAILURES,
     send_registration_approved_email,
     send_registration_rejected_email,
+    send_verification_email,
 )
 from app.core.pagination import paginate
 from app.db.session import get_db
 from app.domains.audit.models import AuditLog
 from app.domains.auth.models import User
-from app.domains.auth.service import confirm_email_without_token
+from app.domains.auth.service import confirm_email_without_token, resend_verification
+from app.domains.mailing.mailing_config import mailing_enabled
+from app.domains.organizations.service import org_locale
 from app.domains.members.models import Member
 from app.domains.members.schemas import (
     ApprovalNotification,
@@ -28,6 +32,7 @@ from app.domains.members.schemas import (
     MemberSelfUpdate,
     MemberStatusChange,
     MemberUpdate,
+    MemberVerificationResend,
     PersonResponse,
 )
 from app.core.csv_export import stream_csv
@@ -409,6 +414,96 @@ def confirm_member_email(
     db.commit()
     db.refresh(member)
     return _to_response(member)
+
+
+@router.post(
+    "/{member_id}/resend-verification", response_model=MemberVerificationResend
+)
+def resend_member_verification(
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users.write")),
+):
+    """Send the member a fresh confirmation link on the administrator's behalf (#653).
+
+    The missing half of #643's refusal: approving an unconfirmed registration
+    is refused with "ask them to use the confirmation link", and the only
+    remedy beside that refusal was ``confirm-email``, which asserts the address
+    on the administrator's own authority — the exact thing the refusal exists
+    to prevent. This is the way to *ask* instead of assert.
+
+    ``/auth/resend-verification`` is deliberately not reused. It is built for
+    an anonymous caller: throttled per address and generic in its answer so it
+    never reveals whether an account exists. This caller already knows the
+    member, so the refusals are honest codes and the answer says whether the
+    mail actually went out (#40). Gated on ``users.write`` like its confirm
+    sibling, because the address is an account credential. The token never
+    reaches the caller: an administrator who wants to stand in for the mailbox
+    has ``confirm-email``, which is audited as exactly that.
+    """
+    member = (
+        db.query(Member)
+        .options(joinedload(Member.user))
+        .filter(Member.id == member_id)
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if member.user is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "member_has_no_account"},
+        )
+    if member.user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "email_already_confirmed"},
+        )
+    if member.user.is_locked:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "account_locked"},
+        )
+    if not mailing_enabled(db):
+        # The state #231 was filed about: nothing to send through. The UI
+        # points at the confirm action instead; a dev-mode token is never
+        # handed to an administrator.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "mail_not_configured"},
+        )
+
+    result = resend_verification(db, member.user.email)
+    if result is None:
+        # The service re-checks the lock and the confirmation; reaching this
+        # means the account changed under us mid-request.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "email_already_confirmed"},
+        )
+    user, token = result
+    locale = org_locale(db)
+    sent = send_verification_email(
+        user.email,
+        user.person.first_name,
+        _verification_url(token, locale),
+        locale=locale,
+    )
+    # The reissue invalidates the previous link, so it is a credential change
+    # with an actor, like its confirm sibling — distinguishable afterwards
+    # from the member requesting one themselves, which writes no row.
+    db.add(
+        AuditLog(
+            table_name="users",
+            record_id=user.id,
+            action="update",
+            user_id=current_user.id,
+            new_values={"verification_link_resent_by": "admin", "emailed": sent},
+            changed_fields=["verification_token"],
+        )
+    )
+    db.commit()
+    return MemberVerificationResend(sent=sent)
 
 
 # How the approval mail names a provider; matches the sign-in page's buttons.

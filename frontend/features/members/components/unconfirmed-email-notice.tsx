@@ -4,7 +4,10 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useConfirmMemberEmail } from "../hooks/use-members";
+import {
+  useConfirmMemberEmail,
+  useResendMemberVerification,
+} from "../hooks/use-members";
 import type { MemberData } from "../services/members-api";
 
 interface UnconfirmedEmailNoticeProps {
@@ -25,6 +28,11 @@ interface UnconfirmedEmailNoticeProps {
  * Confirming here asserts the admin established the address some other way. It
  * is audit-logged as an admin confirmation rather than the member's own, which
  * is why the copy says whose word it rests on.
+ *
+ * Resending (#653) is the lighter remedy and is offered first: it asks the
+ * member to prove the address instead of asserting it for them. The refusals
+ * (no transport, account locked) are coded and the global handler translates
+ * them, so this only has to announce what a 200 said happened.
  */
 export function UnconfirmedEmailNotice({
   member,
@@ -32,6 +40,8 @@ export function UnconfirmedEmailNotice({
 }: UnconfirmedEmailNoticeProps) {
   const t = useTranslations();
   const { mutateAsync: confirm, isPending } = useConfirmMemberEmail();
+  const { mutateAsync: resend, isPending: isResending } =
+    useResendMemberVerification();
 
   if (member.email_verified !== false) return null;
 
@@ -47,23 +57,47 @@ export function UnconfirmedEmailNotice({
           </p>
         </div>
         {canConfirm && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={isPending}
-            onClick={async () => {
-              try {
-                await confirm(member.id);
-                toast.success(t("members.unconfirmedEmail.confirmed"));
-              } catch {
-                /* global handler shows the error toast */
-              }
-            }}
-          >
-            {isPending
-              ? t("common.loading")
-              : t("members.unconfirmedEmail.action")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isResending || isPending}
+              onClick={async () => {
+                try {
+                  const { sent } = await resend(member.id);
+                  if (sent) {
+                    toast.success(t("members.unconfirmedEmail.resent"));
+                  } else {
+                    toast.warning(t("members.unconfirmedEmail.resendFailed"));
+                  }
+                } catch {
+                  /* global handler shows the error toast */
+                }
+              }}
+              data-testid="resend-verification"
+            >
+              {isResending
+                ? t("common.loading")
+                : t("members.unconfirmedEmail.resend")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isPending || isResending}
+              onClick={async () => {
+                try {
+                  await confirm(member.id);
+                  toast.success(t("members.unconfirmedEmail.confirmed"));
+                } catch {
+                  /* global handler shows the error toast */
+                }
+              }}
+            >
+              {isPending
+                ? t("common.loading")
+                : t("members.unconfirmedEmail.action")}
+            </Button>
+          </div>
         )}
       </CardContent>
     </Card>

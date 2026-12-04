@@ -144,6 +144,13 @@ export async function confirmMemberEmail(id: number): Promise<MemberData> {
   return apiClient(`/members/${id}/confirm-email`, { method: "POST" });
 }
 
+/** `sent` is whether the mail actually went out, reported honestly (#40). */
+export async function resendMemberVerification(
+  id: number
+): Promise<{ sent: boolean }> {
+  return apiClient(`/members/${id}/resend-verification`, { method: "POST" });
+}
+
 /** What happened to the approval mail. `reason` is set only on `failed`. */
 export interface ApprovalNotification {
   status: "sent" | "suppressed" | "opted_out" | "failed" | "no_email";

@@ -21,10 +21,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import {
   useApproveMember,
   useMembershipTypes,
   useRejectMember,
+  useResendMemberVerification,
 } from "../hooks/use-members";
 import type {
   ApprovalNotification,
@@ -61,11 +63,19 @@ export function RegistrationReviewActions({
   const [reason, setReason] = useState("");
   const [typeId, setTypeId] = useState<string>("");
 
+  const { has } = usePermissions();
   const { data: membershipTypes } = useMembershipTypes();
   const { mutateAsync: approve, isPending: isApproving } = useApproveMember();
   const { mutateAsync: reject, isPending: isRejecting } = useRejectMember();
+  const { mutateAsync: resend, isPending: isResending } =
+    useResendMemberVerification();
 
-  const busy = isApproving || isRejecting;
+  const busy = isApproving || isRejecting || isResending;
+
+  // Approving an unconfirmed address is refused by the API (#643), so the
+  // button says so by being disabled rather than by failing (#653). `null`
+  // means an admin-created member with no account, which approval accepts.
+  const unconfirmed = member.email_verified === false;
 
   const activeTypes = useMemo(
     () => (membershipTypes ?? []).filter((mt) => mt.is_active),
@@ -152,9 +162,44 @@ export function RegistrationReviewActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button size={size} disabled={busy} onClick={() => setApproveOpen(true)}>
+        <Button
+          size={size}
+          disabled={busy || unconfirmed}
+          title={
+            unconfirmed
+              ? t("members.registration.approveNeedsConfirmedEmail")
+              : undefined
+          }
+          onClick={() => setApproveOpen(true)}
+        >
           {t("members.registration.approve")}
         </Button>
+        {/* The way to *ask* for the confirmation the refusal demands, right
+            where the refusal would have happened. An account action, so it
+            answers to users.write like the confirm action, not to
+            members.approve. */}
+        {unconfirmed && has("users.write") && (
+          <Button
+            size={size}
+            variant="outline"
+            disabled={busy}
+            onClick={async () => {
+              try {
+                const { sent } = await resend(member.id);
+                if (sent) {
+                  toast.success(t("members.unconfirmedEmail.resent"));
+                } else {
+                  toast.warning(t("members.unconfirmedEmail.resendFailed"));
+                }
+              } catch {
+                /* global handler shows the error toast */
+              }
+            }}
+            data-testid={`resend-verification-${member.id}`}
+          >
+            {t("members.unconfirmedEmail.resend")}
+          </Button>
+        )}
         <Button
           size={size}
           variant="destructive"

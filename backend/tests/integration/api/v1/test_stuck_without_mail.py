@@ -17,6 +17,8 @@ when there is no transport — so these tests run with ``APP_ENV`` patched to
 something else. That is the environment a self-hoster is actually in.
 """
 
+from urllib.parse import parse_qs, urlparse
+
 import pytest
 
 from app.core.security.jwt import create_access_token
@@ -55,6 +57,30 @@ def working_transport(monkeypatch):
         "app.api.v1.endpoints.auth.send_verification_email",
         lambda *args, **kwargs: True,
     )
+
+
+@pytest.fixture
+def members_no_transport(monkeypatch):
+    """The members router resolves the transport itself, so the auth-module
+    patches above do not reach it."""
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.members.mailing_enabled", lambda db: False
+    )
+
+
+@pytest.fixture
+def members_transport(monkeypatch):
+    """Capture what the admin resend sends instead of mailing it."""
+    sent = []
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.members.mailing_enabled", lambda db: True
+    )
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.members.send_verification_email",
+        lambda to, first_name, url, locale="es": sent.append((to, url, locale))
+        or True,
+    )
+    return sent
 
 
 def _default_tier(db):
@@ -395,3 +421,193 @@ class TestTheMemberRecordShowsTheState:
         ).json()
 
         assert body["email_verified"] is None
+
+
+class TestAnAdminCanResendTheLink:
+    """#653: the way to *ask* for the confirmation instead of asserting it.
+
+    #643 refuses to approve an unconfirmed registration and tells the admin to
+    have the applicant use the confirmation link, but the only remedy on the
+    record was ``confirm-email``, which asserts the address on the admin's own
+    word. This endpoint sends the member a fresh link instead. Refusals are
+    coded, the UI translates them, and the answer reports whether the mail
+    actually went out (#40).
+    """
+
+    def test_the_fresh_link_confirms_and_the_old_one_is_dead(
+        self, client, db, members_transport
+    ):
+        admin = _admin(db, "resend")
+        member = _stuck_member(db, "resend1")
+        old_token = member.user.plain_verification_token
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {"sent": True}
+        [(to, url, locale)] = members_transport
+        assert to == member.person.email
+
+        # The reissue replaced the digest, so the link still sitting in the
+        # mailbox is dead and the new one is the single live path in.
+        assert (
+            client.post(
+                "/api/v1/auth/verify-email", json={"token": old_token}
+            ).status_code
+            == 400
+        )
+        new_token = parse_qs(urlparse(url).query)["token"][0]
+        assert (
+            client.post(
+                "/api/v1/auth/verify-email", json={"token": new_token}
+            ).status_code
+            == 200
+        )
+
+    def test_the_audit_row_names_the_admin(self, client, db, members_transport):
+        admin = _admin(db, "resendaudit")
+        member = _stuck_member(db, "resendaudit1")
+        db.commit()
+        user_id = member.user.id
+
+        client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        row = (
+            db.query(AuditLog)
+            .filter(AuditLog.table_name == "users", AuditLog.record_id == user_id)
+            .one()
+        )
+        assert row.user_id == admin.id
+        assert row.changed_fields == ["verification_token"]
+        assert row.new_values["verification_link_resent_by"] == "admin"
+
+    def test_a_failed_send_is_reported_not_dressed_up(
+        self, client, db, monkeypatch
+    ):
+        """The provider refused the message: the admin is told the truth."""
+        monkeypatch.setattr(
+            "app.api.v1.endpoints.members.mailing_enabled", lambda db: True
+        )
+        monkeypatch.setattr(
+            "app.api.v1.endpoints.members.send_verification_email",
+            lambda *args, **kwargs: False,
+        )
+        admin = _admin(db, "resendfail")
+        member = _stuck_member(db, "resendfail1")
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {"sent": False}
+
+    def test_without_a_transport_nothing_is_reissued(
+        self, client, db, members_no_transport
+    ):
+        """Refused before the token rotates: a dead reissue would kill the one
+        link that might still be sitting in the member's mailbox."""
+        admin = _admin(db, "resendoff")
+        member = _stuck_member(db, "resendoff1")
+        old_digest = member.user.verification_token
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        assert response.status_code == 503
+        assert response.json()["detail"]["code"] == "mail_not_configured"
+        db.refresh(member.user)
+        assert member.user.verification_token == old_digest
+
+    def test_an_already_confirmed_address_is_refused(
+        self, client, db, members_transport
+    ):
+        admin = _admin(db, "resenddone")
+        member = _stuck_member(db, "resenddone1")
+        member.user.email_verified = True
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "email_already_confirmed"
+        assert members_transport == []
+
+    def test_a_locked_account_is_refused(self, client, db, members_transport):
+        """The service would silently skip a locked account; the admin is told
+        instead, because silence here reads as a sent mail."""
+        admin = _admin(db, "resendlocked")
+        member = _stuck_member(db, "resendlocked1")
+        member.user.is_locked = True
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "account_locked"
+        assert members_transport == []
+
+    def test_a_member_with_no_account_is_refused(
+        self, client, db, members_transport
+    ):
+        admin = _admin(db, "resendnone")
+        person = Person(
+            first_name="Desk", last_name="Resend", email="desk-resend@example8c24d1.com"
+        )
+        db.add(person)
+        db.flush()
+        member = Member(
+            party_id=person.party_id,
+            membership_type_id=_default_tier(db).id,
+            member_number="M-desk-resend",
+            status="active",
+            is_active=True,
+        )
+        db.add(member)
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(admin),
+        )
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "member_has_no_account"
+
+    def test_a_member_cannot_resend_for_others(self, client, db):
+        """users.write gates it, the same bar as the confirm sibling."""
+        member = _stuck_member(db, "resendself")
+        db.commit()
+
+        response = client.post(
+            f"/api/v1/members/{member.id}/resend-verification",
+            cookies=_cookie(member.user),
+        )
+        assert response.status_code == 403
+
+    def test_an_unknown_member_is_a_404(self, client, db, members_transport):
+        admin = _admin(db, "resendmissing")
+        db.commit()
+
+        response = client.post(
+            "/api/v1/members/99999999/resend-verification", cookies=_cookie(admin)
+        )
+        assert response.status_code == 404

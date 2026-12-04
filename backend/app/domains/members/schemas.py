@@ -254,6 +254,12 @@ class ApprovalNotification(BaseModel):
     retrying: bool = False
 
 
+class MemberVerificationResend(BaseModel):
+    """Resend's answer: whether the confirmation mail actually went out (#40)."""
+
+    sent: bool
+
+
 class MemberApprovalResponse(BaseModel):
     """Approve's answer: the member, and whether the approval mail went out.
 

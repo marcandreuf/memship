@@ -11,6 +11,7 @@ import {
   listMemberRegistrations,
   listMembershipTypes,
   rejectMember,
+  resendMemberVerification,
   updateMember,
   updateMembershipType,
   deleteMembershipType,
@@ -95,6 +96,14 @@ export function useConfirmMemberEmail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
     },
+  });
+}
+
+/** No invalidation: a resend rotates the token and changes nothing a list
+ *  or detail query shows. */
+export function useResendMemberVerification() {
+  return useMutation({
+    mutationFn: (id: number) => resendMemberVerification(id),
   });
 }
 
