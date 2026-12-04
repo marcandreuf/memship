@@ -25,6 +25,7 @@ import { TabContentSkeleton } from "@/components/ui/skeletons";
 import { toast } from "sonner";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { ClientApiError } from "@/lib/client-api";
+import { errorDetail } from "../lib/permission-groups";
 import {
   useAssignableRoles,
   useCreateInvitation,
@@ -34,14 +35,33 @@ import {
 } from "../hooks/use-invitations";
 import type { Invitation, InvitationIssued } from "../services/invitations-api";
 
-/** The invitation endpoints answer with a plain string `detail` rather than the
- *  structured `{code, ...}` the roles endpoints use, because each refusal names
- *  the choice the admin has to make ("resend or revoke it", "change their role
- *  instead"). So this surfaces the server's sentence rather than mapping a code
- *  to a translated one, and `errorDetail` from the roles lib does not apply. */
+/** The invitation lifecycle refusals still answer with a plain string `detail`
+ *  naming the choice the admin has to make ("resend or revoke it", "change
+ *  their role instead"), so this surfaces the server's sentence. The
+ *  assignment refusal is the exception: it shares the roles endpoints'
+ *  structured `{code, keys}` (#88), and `refusalMessage` maps it first. */
 function detailOf(error: unknown): string | null {
   if (!(error instanceof ClientApiError)) return null;
   return typeof error.detail === "string" ? error.detail : null;
+}
+
+/** The assignment-refusal codes, same vocabulary as the Accounts tab. The
+ *  picker already filters refused roles out, so these only surface when a
+ *  role stopped being assignable between load and submit. */
+function refusalMessage(
+  error: unknown,
+  t: ReturnType<typeof useTranslations>
+): string | null {
+  switch (errorDetail(error)?.code) {
+    case "super_admin_only":
+      return t("roles.superAdminOnly");
+    case "not_delegable":
+      return t("roles.notDelegable");
+    case "escalation_blocked":
+      return t("roles.notAssignable");
+    default:
+      return null;
+  }
 }
 
 /** Settings → Invitations.
@@ -151,7 +171,9 @@ function InviteForm({
           );
         },
         onError: (error) =>
-          toast.error(detailOf(error) ?? t("invitations.failed")),
+          toast.error(
+            refusalMessage(error, t) ?? detailOf(error) ?? t("invitations.failed"),
+          ),
       },
     );
   };
