@@ -95,14 +95,19 @@
       "reasonPlaceholder": "Shown to the applicant in the notification email",
       "queueTitle": "Pending registrations",
       "queueDescription": "Sign-ups waiting for a decision.",
-      "queueEmpty": "No registrations are waiting for review."
+      "queueEmpty": "No registrations are waiting for review.",
+      "emailUnconfirmed": "Email unconfirmed",
+      "approveNeedsConfirmedEmail": "The applicant has to confirm their email address before the registration can be approved. Send them the link again, or confirm the address from their record."
     },
     "defaultType": "Default",
     "unconfirmedEmail": {
       "title": "Email unconfirmed — this member cannot sign in",
       "description": "Signing in requires a confirmed address, and the only way to confirm one is the link sent by email. If the club's email is not working, that link never arrives. Confirm the address only if you have established by other means that it is theirs; it will be recorded as confirmed by an administrator.",
       "action": "Confirm address",
-      "confirmed": "Address confirmed. The member can sign in now."
+      "confirmed": "Address confirmed. The member can sign in now.",
+      "resend": "Send the link again",
+      "resent": "Confirmation link sent. The member has 24 hours to use it.",
+      "resendFailed": "The mail provider did not accept the message. Check Settings → Integrations → Mailing, or confirm the address yourself."
     }
   }
 }

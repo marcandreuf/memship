@@ -95,14 +95,19 @@
       "reasonPlaceholder": "Se muestra al solicitante en el correo de notificación",
       "queueTitle": "Altas pendientes",
       "queueDescription": "Solicitudes de alta pendientes de decisión.",
-      "queueEmpty": "No hay altas pendientes de revisar."
+      "queueEmpty": "No hay altas pendientes de revisar.",
+      "emailUnconfirmed": "Correo sin confirmar",
+      "approveNeedsConfirmedEmail": "El solicitante tiene que confirmar su dirección de correo antes de poder aprobar el alta. Reenvíale el enlace, o confirma la dirección desde su ficha."
     },
     "defaultType": "Por defecto",
     "unconfirmedEmail": {
       "title": "Correo sin confirmar: este socio no puede acceder",
       "description": "El acceso exige confirmar la dirección, y el único modo de hacerlo es el enlace que se envía por correo. Si el correo del club no funciona, el enlace nunca llega. Confirma la dirección solo si has comprobado por otra vía que es suya; quedará registrado como confirmada por un administrador.",
       "action": "Confirmar dirección",
-      "confirmed": "Dirección confirmada. El socio ya puede acceder."
+      "confirmed": "Dirección confirmada. El socio ya puede acceder.",
+      "resend": "Reenviar el enlace",
+      "resent": "Enlace de confirmación enviado. El socio tiene 24 horas para usarlo.",
+      "resendFailed": "El proveedor de correo no ha aceptado el mensaje. Revisa Configuración → Integraciones → Correo, o confirma la dirección tú mismo."
     }
   }
 }
