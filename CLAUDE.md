@@ -145,7 +145,7 @@ exact shape — or it will surface as an unrelated spec failing intermittently
 somewhere else.
 
 **Serialising more specs is therefore not the fix for most flakes here**, and the
-four found so far prove it. All were specs asserting something only true when the
+five found so far prove it. All were specs asserting something only true when the
 timing or the data cooperated, not races between workers. Two on 2026-11-11: one
 clicked Save before a two-query form reset had applied, and one took "the first
 emitted receipt" and got a credit note another spec had left in the database, which
@@ -174,7 +174,24 @@ worker publishes for the length of its spec, as the #591 pay-to-confirm specs do
 pushed it to page 2. Publishing one extra activity reproduced it every time; the spec
 now opens the list filtered by name.
 
-**Current size, measured 2026-12-03: 61 spec files, 370 tests**, after the
+The fifth, on 2026-12-04, is the 8.5 lesson on the billing side, and it shows a
+fixed selector can still carry a racing assumption. `payment-reminders.cy.ts`
+already asked for an emitted invoice — the 2026-11-11 fix — but drew a live
+*activity* receipt, and the pay-to-confirm specs cancel the activity they built
+in their `after` hook, which takes its receipts with it. Between the query and
+the click the receipt became a Cancelled page that correctly has no Send
+reminder button. The query now asks for `origin=membership`, the rows no
+concurrent spec cancels, which the seed always provides.
+
+**Current size, measured 2026-12-04: 62 spec files, 372 tests**, after #653
+added `members/unconfirmed-registration.cy.ts` (2 tests). Two
+`test:parallel:prod` runs that day on this branch. The first reported 372/372
+but left one screenshot — the fifth flake above, fixed rather than re-run. The
+second, on the final code: **372/372 with no screenshots**, 32:51 of spec time
+across the four-way pool, ~9:19 executed wall clock (this run's log printed no
+per-worker split).
+
+Previous measurement, 2026-12-03: 61 spec files, 370 tests, after the
 `custom_roles` retirement deleted `roles/roles-feature-flag.cy.ts` (3 tests)
 and the pinned worker with it. One clean `test:parallel:prod` run on the final
 code, the first as a four-way pool: 7:24, 7:48, 8:08 and 8:42 across the
