@@ -18,6 +18,8 @@
     "reserved": "Reservado al superadministrador",
     "notAssignable": "No puedes asignar un rol con más permisos de los que tienes.",
     "superAdminOnly": "Solo un superadministrador puede asignar este rol.",
+    "notDelegable": "Este rol incluye permisos que un administrador no puede delegar. Solo un superadministrador puede asignarlo.",
+    "targetProtected": "Esta cuenta tiene un rol que no puedes asignar, así que solo un superadministrador puede cambiar sus roles.",
     "rolesRequired": "Hay que asignar al menos un rol.",
     "lastSuperAdmin": "No se puede retirar el último superadministrador.",
     "users": "Cuentas",

@@ -134,6 +134,21 @@ class TestWhoMayInvite:
         r = _invite(client, admin, db, "sneaky@examplee6e3b1.com", "super_admin")
 
         assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "super_admin_only"
+        assert db.query(Invitation).count() == 0
+
+    def test_an_admin_may_not_invite_an_admin(self, client, db):
+        """#88 decision 7.2 on the invitation path: the admin role carries
+        non-delegable keys, so only the super admin confers it, by invitation
+        as much as by assignment."""
+        admin = _user(db, "admin")
+
+        r = _invite(client, admin, db, "peer@examplee6e3b1.com", "admin")
+
+        assert r.status_code == 403
+        detail = r.json()["detail"]
+        assert detail["code"] == "not_delegable"
+        assert "users.write" in detail["keys"]
         assert db.query(Invitation).count() == 0
 
     def test_an_admin_may_invite_a_member(self, client, db):
@@ -189,7 +204,11 @@ class TestTheRolePicker:
         )
 
         assert r.status_code == 200
-        assert "Super Admin" not in {role["name"] for role in r.json()}
+        offered = {role["name"] for role in r.json()}
+        assert "Super Admin" not in offered
+        # #88: the admin role carries non-delegable keys, so it left an
+        # admin's picker too — only the super admin creates administrators.
+        assert "Administrator" not in offered
 
     def test_accepting_works_with_the_flag_off(self, client, db, org):
         org.features = {}

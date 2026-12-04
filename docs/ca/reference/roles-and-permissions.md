@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: fc9d7bc11bcf -->
+<!-- source-hash: f58b64557543 -->
 
 # Rols i permisos
 
@@ -27,9 +27,15 @@ només veu la facturació, triant-ne els permisos d'una llista agrupada per àre
 (**Administració** i **Àrea personal**). Els permisos **reservats al superadministrador** no es
 poden donar a un rol personalitzat. Un rol només es pot eliminar quan cap compte no el té.
 
-A **Configuració → Comptes**, els administradors assignen rols als comptes existents. Ningú no pot
-assignar un rol amb més permisos dels que té, només un superadministrador assigna el rol
-**Super Admin**, i no es pot retirar l'últim.
+A **Configuració → Comptes**, els administradors assignen rols als comptes existents, amb tres
+regles. Ningú no pot assignar un rol amb més permisos dels que té. Hi ha permisos que un
+administrador té però no pot **delegar** (la configuració del club i la gestió de comptes i
+rols), així que els rols que els inclouen, com **Administrator**, només els assigna un
+superadministrador: un administrador no crea altres administradors. I un compte que té un rol que
+no pots assignar (un altre administrador, o un superadministrador) només el pot modificar un
+superadministrador, de manera que un administrador tampoc no pot retirar rols a un altre
+administrador. El rol **Super Admin** només l'atorga un superadministrador, i no es pot retirar
+l'últim.
 
 ## Invitacions
 
@@ -39,9 +45,10 @@ seu propi nom, els seus cognoms i la seva contrasenya, de manera que no es gener
 veu cap credencial.
 
 Qui pot convidar qui és la mateixa regla que assignar un rol: el rol **Super Admin** només
-l'atorga un superadministrador, i ningú no pot atorgar permisos que no té. Així, un
+l'atorga un superadministrador, ningú no pot atorgar permisos que no té, i els rols amb permisos
+no delegables, com **Administrator**, també els atorga només un superadministrador. Així, un
 superadministrador convida superadministradors i administradors, i un administrador convida socis
-i qualsevol rol més restringit que tingui.
+i qualsevol rol delegable que tingui.
 
 **Dues maneres de fer-la arribar.** La invitació s'envia per correu quan el
 [correu sortint](../self-hosting/email.md) està configurat, i l'enllaç d'acceptació es mostra

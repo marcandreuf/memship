@@ -26,9 +26,15 @@ que solo ve la facturación, eligiendo sus permisos de una lista agrupada por á
 se pueden dar a un rol personalizado. Un rol solo se puede eliminar cuando ninguna cuenta lo
 tiene.
 
-En **Configuración → Cuentas**, los administradores asignan roles a las cuentas existentes. Nadie
-puede asignar un rol con más permisos de los que tiene, solo un superadministrador asigna el rol
-**Super Admin**, y no se puede retirar el último.
+En **Configuración → Cuentas**, los administradores asignan roles a las cuentas existentes, con
+tres reglas. Nadie puede asignar un rol con más permisos de los que tiene. Hay permisos que un
+administrador tiene pero no puede **delegar** (la configuración del club y la gestión de cuentas
+y roles), así que los roles que los incluyen, como **Administrator**, solo los asigna un
+superadministrador: un administrador no crea otros administradores. Y una cuenta que tiene un rol
+que no puedes asignar (otro administrador, o un superadministrador) solo la modifica un
+superadministrador, de modo que un administrador tampoco puede retirar roles a otro
+administrador. El rol **Super Admin** solo lo otorga un superadministrador, y no se puede retirar
+el último.
 
 ## Invitaciones
 
@@ -38,9 +44,10 @@ más**. Quien acepta elige su propio nombre, apellidos y contraseña, así que n
 envía ni se ve ninguna credencial.
 
 Quién puede invitar a quién es la misma regla que asignar un rol: el rol **Super Admin** solo lo
-otorga un superadministrador, y nadie puede otorgar permisos que no tiene. Así, un
+otorga un superadministrador, nadie puede otorgar permisos que no tiene, y los roles con permisos
+no delegables, como **Administrator**, también los otorga solo un superadministrador. Así, un
 superadministrador invita a superadministradores y a administradores, y un administrador invita a
-socios y a cualquier rol más restringido que tenga.
+socios y a cualquier rol delegable que tenga.
 
 **Dos formas de hacerla llegar.** La invitación se envía por correo cuando el
 [correo saliente](../self-hosting/email.md) está configurado, y el enlace de aceptación se

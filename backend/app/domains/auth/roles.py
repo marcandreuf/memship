@@ -1,12 +1,15 @@
-"""Role assignment, authoring and the escalation guard."""
+"""Role assignment, authoring and the assignment refusals."""
 
 import re
+from dataclasses import dataclass, field
+from enum import StrEnum
 
 from sqlalchemy.orm import Session
 
 from app.core.authorization import resolve_permissions
 from app.core.permissions import (
     ALL_KEYS,
+    NON_DELEGABLE_KEYS,
     RESERVED_KEYS,
     SUPER_ADMIN_SLUG,
 )
@@ -46,10 +49,28 @@ class SystemRoleLocked(RoleError):
     pass
 
 
-class EscalationBlocked(RoleError):
-    def __init__(self, keys: set[str]):
-        self.keys = keys
-        super().__init__(", ".join(sorted(keys)))
+class RefusalReason(StrEnum):
+    """Why an assignment is refused. These are wire codes: the API serves them
+    verbatim and the UI maps each to a locale key, never guessing from a slug
+    (#88, decision 6.3). `EXCEEDS_CALLER` keeps the wire value the UI already
+    handles."""
+
+    SUPER_ADMIN_ONLY = "super_admin_only"
+    EXCEEDS_CALLER = "escalation_blocked"
+    NOT_DELEGABLE = "not_delegable"
+    TARGET_PROTECTED = "target_roles_protected"
+
+
+@dataclass(frozen=True)
+class Refusal:
+    reason: RefusalReason
+    keys: frozenset[str] = field(default_factory=frozenset)
+
+
+class AssignmentRefused(RoleError):
+    def __init__(self, refusal: Refusal):
+        self.refusal = refusal
+        super().__init__(refusal.reason)
 
 
 class RolesRequired(RoleError):
@@ -104,10 +125,43 @@ def role_permission_keys(role: Role) -> frozenset[str]:
     return frozenset(role.permission_keys & ALL_KEYS)
 
 
-def is_assignable_by(role: Role, caller: User) -> bool:
+def _is_super_admin(caller: User) -> bool:
+    return any(r.slug == SUPER_ADMIN_SLUG for r in caller.roles)
+
+
+def assignment_refusal(role: Role, caller: User) -> Refusal | None:
+    """Why this caller may not assign this role, or ``None`` if they may.
+
+    The single place the assignment rules live (#88, decision 6.1): the read
+    path renders what it returns, the write paths raise it, so a disabled
+    checkbox, a refused save and a refused invitation always give one answer.
+
+    Order matters between the last two checks. A key the caller does not hold
+    is reported as ``EXCEEDS_CALLER`` even when it is also non-delegable, so
+    the subset refusals that existed before the delegable bound keep their
+    wire code; ``NOT_DELEGABLE`` is reserved for keys the caller holds but may
+    not pass on, which is the case #88 added.
+    """
     if role.slug == SUPER_ADMIN_SLUG:
-        return any(r.slug == SUPER_ADMIN_SLUG for r in caller.roles)
-    return role_permission_keys(role) <= resolve_permissions(caller)
+        if _is_super_admin(caller):
+            return None
+        return Refusal(RefusalReason.SUPER_ADMIN_ONLY)
+    if _is_super_admin(caller):
+        return None
+
+    granted = role_permission_keys(role)
+    exceeding = granted - resolve_permissions(caller)
+    if exceeding:
+        return Refusal(RefusalReason.EXCEEDS_CALLER, frozenset(exceeding))
+
+    not_delegable = granted & NON_DELEGABLE_KEYS
+    if not_delegable:
+        return Refusal(RefusalReason.NOT_DELEGABLE, frozenset(not_delegable))
+    return None
+
+
+def is_assignable_by(role: Role, caller: User) -> bool:
+    return assignment_refusal(role, caller) is None
 
 
 def _audit(
@@ -213,20 +267,19 @@ def replace_user_roles(db: Session, user: User, role_ids: list[int], *, caller: 
     if len(roles) != len(set(role_ids)):
         raise UnknownPermissions(set())
 
-    # The super_admin role is assignable only by a super admin. Stated as a rule
-    # rather than derived from the subset check below, which it would pass
-    # trivially: super_admin stores no permission rows.
-    if any(r.slug == SUPER_ADMIN_SLUG for r in roles) and not any(
-        r.slug == SUPER_ADMIN_SLUG for r in caller.roles
-    ):
-        raise EscalationBlocked(set())
+    # The target guard (#88, decision 7.6). A replacement can remove as well as
+    # grant, and the grant checks below see only the payload — without this, a
+    # payload of [member] demotes another administrator. So the edit itself is
+    # refused when the target holds anything the caller could not re-grant:
+    # authority over an account is decided by what the account holds, the same
+    # shape as the lock's super_admin_lock_requires_host (#518).
+    if any(assignment_refusal(held_role, caller) for held_role in user.roles):
+        raise AssignmentRefused(Refusal(RefusalReason.TARGET_PROTECTED))
 
-    granted: set[str] = set()
     for role in roles:
-        granted |= role_permission_keys(role)
-    held = resolve_permissions(caller)
-    if not granted <= held:
-        raise EscalationBlocked(granted - held)
+        refusal = assignment_refusal(role, caller)
+        if refusal is not None:
+            raise AssignmentRefused(refusal)
 
     losing_super = any(
         r.slug == SUPER_ADMIN_SLUG for r in user.roles

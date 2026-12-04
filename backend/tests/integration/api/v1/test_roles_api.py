@@ -166,7 +166,7 @@ class TestEscalationGuard:
         )
 
         assert r.status_code == 403
-        assert r.json()["detail"]["code"] == "escalation_blocked"
+        assert r.json()["detail"]["code"] == "super_admin_only"
 
     def test_an_admin_cannot_grant_permissions_it_does_not_hold(self, client, db):
         _ensure_org(db)
@@ -187,6 +187,7 @@ class TestEscalationGuard:
         )
 
         assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "escalation_blocked"
         assert "settings.custom_fields.write" in r.json()["detail"]["keys"]
 
     def test_a_super_admin_can_grant_anything(self, client, db):
@@ -212,7 +213,226 @@ class TestEscalationGuard:
         by_slug = {r["slug"]: r for r in listing}
 
         assert by_slug["super_admin"]["assignable"] is False
+        assert by_slug["admin"]["assignable"] is False
         assert by_slug["member"]["assignable"] is True
+
+    def test_the_refusal_is_served_with_the_role_not_guessed_by_the_ui(self, client, db):
+        """#88 decision 6.3: the read path carries the reason, per role, so the
+        dialog's disabled checkboxes explain themselves without a slug
+        heuristic."""
+        _ensure_org(db)
+        admin = _user(db, "admin")
+
+        listing = client.get("/api/v1/roles", cookies=_auth_cookie(admin)).json()
+        by_slug = {r["slug"]: r for r in listing}
+
+        assert by_slug["super_admin"]["refusal"]["code"] == "super_admin_only"
+        admin_refusal = by_slug["admin"]["refusal"]
+        assert admin_refusal["code"] == "not_delegable"
+        assert "users.write" in admin_refusal["keys"]
+        assert by_slug["member"]["refusal"] is None
+
+    def test_a_super_admin_sees_no_refusal_anywhere(self, client, db):
+        _ensure_org(db)
+        boss = _user(db, "super_admin")
+
+        listing = client.get("/api/v1/roles", cookies=_auth_cookie(boss)).json()
+
+        assert all(r["refusal"] is None for r in listing)
+        assert all(r["assignable"] for r in listing)
+
+
+class TestTheDelegableBound:
+    """#88: an administrator may hold a key and still not pass it on. The six
+    non-delegable keys make the seeded admin role unassignable by an admin,
+    which is decision 7.2: only the super admin creates administrators."""
+
+    def test_an_admin_cannot_grant_the_admin_role(self, client, db):
+        _ensure_org(db)
+        admin = _user(db, "admin")
+        target = _user(db, "member", email="bound-target@examplee6e3b1.com")
+        admin_role = db.query(Role).filter_by(slug="admin").one()
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [admin_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 403
+        detail = r.json()["detail"]
+        assert detail["code"] == "not_delegable"
+        assert "users.write" in detail["keys"]
+        assert "settings.write" in detail["keys"]
+
+    def test_an_admin_cannot_grant_a_custom_role_carrying_users_write(self, client, db):
+        """The key with teeth: since #518 `users.write` locks accounts, so a
+        role an admin could hand out carrying it can shut members out."""
+        _ensure_org(db)
+        boss = _user(db, "super_admin")
+        gatekeeper = client.post(
+            "/api/v1/roles",
+            json={"name": "Gatekeeper", "permission_keys": ["users.read", "users.write"]},
+            cookies=_auth_cookie(boss),
+        ).json()
+        admin = _user(db, "admin", email="bound-admin@examplee6e3b1.com")
+        target = _user(db, "member", email="bound-target-2@examplee6e3b1.com")
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [gatekeeper["id"]]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 403
+        detail = r.json()["detail"]
+        assert detail["code"] == "not_delegable"
+        assert sorted(detail["keys"]) == ["users.read", "users.write"]
+
+    def test_an_admin_still_grants_a_delegable_custom_role(self, client, db):
+        _ensure_org(db)
+        boss = _user(db, "super_admin")
+        treasurer = client.post(
+            "/api/v1/roles",
+            json={"name": "Treasurer Bound", "permission_keys": ["billing.read", "billing.write"]},
+            cookies=_auth_cookie(boss),
+        ).json()
+        admin = _user(db, "admin", email="bound-admin-2@examplee6e3b1.com")
+        target = _user(db, "member", email="bound-target-3@examplee6e3b1.com")
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [treasurer["id"]]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 200
+        assert {x["slug"] for x in r.json()["roles"]} == {"treasurer-bound"}
+
+    def test_a_refused_grant_records_no_audit_row(self, client, db):
+        _ensure_org(db)
+        admin = _user(db, "admin")
+        target = _user(db, "member", email="bound-unaudited@examplee6e3b1.com")
+        admin_role = db.query(Role).filter_by(slug="admin").one()
+
+        client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [admin_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        rows = (
+            db.query(AuditLog)
+            .filter(AuditLog.table_name == "user_roles", AuditLog.record_id == target.id)
+            .all()
+        )
+        assert rows == []
+
+
+class TestTheTargetGuard:
+    """#88 decision 7.6: a replacement can remove as well as grant, so the edit
+    itself is refused when the target holds anything the caller could not
+    re-grant. Before this, a payload of [member] demoted another administrator
+    through the API while the UI merely hid the button."""
+
+    def test_an_admin_cannot_demote_another_admin(self, client, db):
+        _ensure_org(db)
+        admin = _user(db, "admin")
+        target = _user(db, "admin", email="peer-admin@examplee6e3b1.com")
+        member_role = db.query(Role).filter_by(slug="member").one()
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [member_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "target_roles_protected"
+        db.refresh(target)
+        assert {x.slug for x in target.roles} == {"admin"}
+
+    def test_an_admin_cannot_demote_a_super_admin_even_with_a_spare(self, client, db):
+        """The hole the guard closes: with two super admins, the last-super-admin
+        count was the only thing standing and it was satisfied."""
+        _ensure_org(db)
+        _user(db, "super_admin", email="spare-super@examplee6e3b1.com")
+        target = _user(db, "super_admin", email="victim-super-roles@examplee6e3b1.com")
+        admin = _user(db, "admin")
+        member_role = db.query(Role).filter_by(slug="member").one()
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [member_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "target_roles_protected"
+        db.refresh(target)
+        assert {x.slug for x in target.roles} == {"super_admin"}
+
+    def test_an_admin_cannot_edit_their_own_roles(self, client, db):
+        _ensure_org(db)
+        admin = _user(db, "admin")
+        member_role = db.query(Role).filter_by(slug="member").one()
+
+        r = client.put(
+            f"/api/v1/users/{admin.id}/roles",
+            json={"role_ids": [member_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "target_roles_protected"
+
+    def test_a_super_admin_still_edits_an_admin(self, client, db):
+        _ensure_org(db)
+        boss = _user(db, "super_admin")
+        target = _user(db, "admin", email="demotable-admin@examplee6e3b1.com")
+        member_role = db.query(Role).filter_by(slug="member").one()
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [member_role.id]},
+            cookies=_auth_cookie(boss),
+        )
+
+        assert r.status_code == 200
+        assert {x["slug"] for x in r.json()["roles"]} == {"member"}
+
+    def test_an_admin_still_edits_an_account_holding_only_grantable_roles(self, client, db):
+        _ensure_org(db)
+        admin = _user(db, "admin")
+        target = _user(db, "member", email="editable-member@examplee6e3b1.com")
+        member_role = db.query(Role).filter_by(slug="member").one()
+
+        r = client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [member_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert r.status_code == 200
+
+    def test_a_refused_demotion_records_no_audit_row(self, client, db):
+        _ensure_org(db)
+        admin = _user(db, "admin")
+        target = _user(db, "admin", email="unaudited-peer@examplee6e3b1.com")
+        member_role = db.query(Role).filter_by(slug="member").one()
+
+        client.put(
+            f"/api/v1/users/{target.id}/roles",
+            json={"role_ids": [member_role.id]},
+            cookies=_auth_cookie(admin),
+        )
+
+        assert (
+            db.query(AuditLog)
+            .filter(AuditLog.table_name == "user_roles", AuditLog.record_id == target.id)
+            .count()
+            == 0
+        )
 
 
 class TestMemberRoleAndEmptySet:

@@ -18,6 +18,8 @@
     "reserved": "Reserved to the super admin",
     "notAssignable": "You cannot assign a role holding more permissions than you do.",
     "superAdminOnly": "Only a super admin can assign this role.",
+    "notDelegable": "This role includes permissions an administrator cannot pass on. Only a super admin can assign it.",
+    "targetProtected": "This account holds a role you cannot assign, so only a super admin can change its roles.",
     "rolesRequired": "At least one role must be assigned.",
     "lastSuperAdmin": "The last super admin cannot be removed.",
     "users": "Accounts",

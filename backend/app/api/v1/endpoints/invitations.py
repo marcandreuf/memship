@@ -29,7 +29,7 @@ from app.domains.auth.invitations import (
     InvitationError,
 )
 from app.domains.auth.models import Invitation, Role, User
-from app.domains.auth.roles import EscalationBlocked, is_assignable_by
+from app.domains.auth.roles import AssignmentRefused, is_assignable_by
 from app.domains.auth.schemas import (
     AssignableRole,
     InvitationAccept,
@@ -165,13 +165,16 @@ def create_invitation(
         invitation, token = invitation_service.issue_invitation(
             db, email=data.email, role_id=data.role_id, caller=current_user
         )
-    except EscalationBlocked:
+    except AssignmentRefused as exc:
         # 403, not 400: the request was well formed and the caller may invite
-        # people, just not into this role. Same distinction the roles endpoint
-        # draws.
+        # people, just not into this role. Same code vocabulary as the roles
+        # endpoint, so the UI maps one set of reasons for both paths.
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You cannot invite someone into a role you do not hold",
+            detail={
+                "code": exc.refusal.reason.value,
+                "keys": sorted(exc.refusal.keys),
+            },
         )
     except AddressHasVerifiedAccount as e:
         raise HTTPException(

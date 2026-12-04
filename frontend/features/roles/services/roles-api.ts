@@ -13,6 +13,13 @@ export interface Permission {
   description_key: string;
 }
 
+export interface RoleRefusal {
+  /** A wire code the service defines (super_admin_only, escalation_blocked,
+   *  not_delegable) — the UI maps it to a message, never guesses one. */
+  code: string;
+  keys: string[];
+}
+
 export interface Role {
   id: number;
   slug: string;
@@ -22,8 +29,10 @@ export interface Role {
   permission_keys: string[];
   assigned_user_count: number;
   /** Computed by the API against the caller — never recompute it here, the
-   *  server runs the super_admin rule plus the subset check. */
+   *  server runs the assignment rules (super_admin, subset, delegable). */
   assignable: boolean;
+  /** Why the caller may not assign this role; null when they may. */
+  refusal: RoleRefusal | null;
 }
 
 export interface RoleInput {

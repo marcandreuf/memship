@@ -120,6 +120,14 @@ class PermissionRead(BaseModel):
     description_key: str
 
 
+class RoleRefusal(BaseModel):
+    """Why the caller may not assign this role, served with the role so the UI
+    renders the service's reason instead of guessing one from the slug (#88)."""
+
+    code: str
+    keys: list[str] = []
+
+
 class RoleRead(BaseModel):
     id: int
     slug: str
@@ -129,6 +137,7 @@ class RoleRead(BaseModel):
     permission_keys: list[str]
     assigned_user_count: int
     assignable: bool
+    refusal: RoleRefusal | None = None
 
 
 class RoleCreate(BaseModel):
