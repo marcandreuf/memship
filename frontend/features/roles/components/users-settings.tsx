@@ -374,6 +374,15 @@ function AssignRolesForm({
         case "escalation_blocked":
           toast.error(t("roles.notAssignable"));
           return;
+        case "super_admin_only":
+          toast.error(t("roles.superAdminOnly"));
+          return;
+        case "not_delegable":
+          toast.error(t("roles.notDelegable"));
+          return;
+        case "target_roles_protected":
+          toast.error(t("roles.targetProtected"));
+          return;
         case "roles_required":
           toast.error(t("roles.rolesRequired"));
           return;
@@ -392,11 +401,15 @@ function AssignRolesForm({
 
       <div className="space-y-1.5">
         {roles.map((role) => {
-          const reason = role.assignable
-            ? null
-            : role.slug === "super_admin"
+          // The reason comes from the service, per role — the UI maps codes
+          // to messages and never reconstructs the rule (#88).
+          const reason = role.refusal
+            ? role.refusal.code === "super_admin_only"
               ? t("roles.superAdminOnly")
-              : t("roles.notAssignable");
+              : role.refusal.code === "not_delegable"
+                ? t("roles.notDelegable")
+                : t("roles.notAssignable")
+            : null;
 
           return (
             <label

@@ -1,5 +1,5 @@
 <!-- source: es/reference/roles-and-permissions.md -->
-<!-- source-hash: fc9d7bc11bcf -->
+<!-- source-hash: f58b64557543 -->
 
 # Roles and permissions
 
@@ -28,9 +28,14 @@ only sees billing, choosing their permissions from a list grouped by area (**Adm
 and **Personal area**). Permissions **reserved to the super admin** cannot be given to a custom
 role. A role can only be deleted when no account holds it.
 
-In **Settings → Accounts**, administrators assign roles to existing accounts. Nobody can assign
-a role with more permissions than they have, only a superadmin assigns the **Super Admin** role,
-and the last one cannot be removed.
+In **Settings → Accounts**, administrators assign roles to existing accounts, under three rules.
+Nobody can assign a role with more permissions than they have. Some permissions an administrator
+holds but cannot **delegate** (club configuration and the management of accounts and roles), so
+roles that include them, such as **Administrator**, are assigned only by a superadmin: an
+administrator does not create other administrators. And an account holding a role you cannot
+assign (another administrator, or a superadmin) can only be modified by a superadmin, so an
+administrator cannot remove roles from another administrator either. The **Super Admin** role is
+conferred only by a superadmin, and the last one cannot be removed.
 
 ## Invitations
 
@@ -40,8 +45,10 @@ chooses their own first name, last name and password, so no credential is ever g
 or seen.
 
 Who may invite whom is the same rule as assigning a role: the **Super Admin** role is conferred
-only by a superadmin, and nobody can confer permissions they do not hold. So a superadmin
-invites superadmins and administrators, and an administrator invites members and any narrower
+only by a superadmin, nobody can confer permissions they do not hold, and roles with
+non-delegable permissions, such as **Administrator**, are likewise conferred only by a
+superadmin. So a superadmin
+invites superadmins and administrators, and an administrator invites members and any delegable
 role they hold.
 
 **Two ways to deliver it.** The invitation is emailed when

@@ -91,6 +91,65 @@ SELF_KEYS: frozenset[str] = frozenset(p.key for p in SELF_SERVICE)
 # of the model rather than a convention.
 RESERVED_KEYS: frozenset[str] = frozenset(p.key for p in CATALOG if p.reserved)
 
+# The delegable bound (#88). Assigning a role delegates every key it carries,
+# so which keys an administrator may pass on is a decision, not a consequence:
+# every key is classified here, and a test pins the three sets as an exact
+# partition of the catalog, so a new key fails that test until someone places
+# it deliberately. `settings.communications.write` is delegable despite its
+# prefix: it decides which member emails the club sends, a communications
+# concern rather than club configuration.
+NON_DELEGABLE_KEYS: frozenset[str] = frozenset(
+    {
+        "settings.read",
+        "settings.write",
+        "settings.custom_fields.write",
+        "users.read",
+        "users.write",
+        "roles.read",
+    }
+)
+
+DELEGABLE_KEYS: frozenset[str] = frozenset(
+    {
+        "members.read",
+        "members.write",
+        "members.approve",
+        "entities.read",
+        "entities.write",
+        "membership.read",
+        "membership.write",
+        "activities.read",
+        "activities.write",
+        "activities.publish",
+        "registrations.read",
+        "registrations.write",
+        "billing.read",
+        "billing.write",
+        "billing.run",
+        "communications.read",
+        "communications.write",
+        "communications.send",
+        "bookings.read",
+        "bookings.write",
+        "reports.read",
+        "reminders.read",
+        "reminders.write",
+        "settings.communications.write",
+        "self.profile.read",
+        "self.profile.write",
+        "self.activities.read",
+        "self.registrations.read",
+        "self.registrations.write",
+        "self.billing.read",
+        "self.billing.write",
+        "self.card.read",
+        "self.bookings.read",
+        "self.bookings.write",
+        "self.communications.read",
+        "self.communications.write",
+    }
+)
+
 SUPER_ADMIN_SLUG = "super_admin"
 ADMIN_SLUG = "admin"
 MEMBER_SLUG = "member"

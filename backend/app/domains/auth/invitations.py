@@ -7,9 +7,9 @@ way to onboard a second administrator at all, so one super admin was a single
 point of failure whose only documented mitigation was a shell on the box.
 
 Two rules are deliberately *not* re-implemented here. Who may confer which role
-is ``roles.is_assignable_by``, the same predicate the roles screen already uses
+is ``roles.assignment_refusal``, the same rules the roles screen already uses
 to decide what it offers, so super admins invite super admins and an admin
-cannot invite someone into permissions they do not themselves hold. And what to
+cannot invite someone into permissions they do not hold or may not delegate. And what to
 do about an address an abandoned sign-up is sitting on is
 ``persons.discard_unverified_account``, which the SSO callback and the sweep
 already share. Both decisions were taken once; a second copy of either is how
@@ -26,7 +26,7 @@ from app.core.schema_types import normalize_email
 from app.core.security.password import hash_password
 from app.domains.audit.models import AuditLog
 from app.domains.auth.models import Invitation, Role, User, UserRoleAssignment
-from app.domains.auth.roles import EscalationBlocked, is_assignable_by
+from app.domains.auth.roles import AssignmentRefused, assignment_refusal
 from app.domains.auth.service import token_digest
 from app.domains.persons.models import Person
 from app.domains.persons.service import (
@@ -92,8 +92,9 @@ def issue_invitation(
     role = db.query(Role).filter(Role.id == role_id).first()
     if role is None:
         raise InvitationError("Unknown role")
-    if not is_assignable_by(role, caller):
-        raise EscalationBlocked(set())
+    refusal = assignment_refusal(role, caller)
+    if refusal is not None:
+        raise AssignmentRefused(refusal)
 
     address = normalize_email(email)
 

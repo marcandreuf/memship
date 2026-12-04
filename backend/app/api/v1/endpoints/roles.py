@@ -14,6 +14,7 @@ from app.domains.auth.schemas import (
     PermissionRead,
     RoleCreate,
     RoleRead,
+    RoleRefusal,
     RoleSummary,
     RoleUpdate,
     UserListItem,
@@ -27,6 +28,7 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 
 
 def _to_read(db: Session, role: Role, caller: User) -> RoleRead:
+    refusal = role_service.assignment_refusal(role, caller)
     return RoleRead(
         id=role.id,
         slug=role.slug,
@@ -35,7 +37,10 @@ def _to_read(db: Session, role: Role, caller: User) -> RoleRead:
         is_system=role.is_system,
         permission_keys=sorted(role_service.role_permission_keys(role)),
         assigned_user_count=role_service.assigned_user_count(db, role.id),
-        assignable=role_service.is_assignable_by(role, caller),
+        assignable=refusal is None,
+        refusal=None
+        if refusal is None
+        else RoleRefusal(code=refusal.reason, keys=sorted(refusal.keys)),
     )
 
 
@@ -199,10 +204,13 @@ def replace_user_roles(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail={"code": "roles_required"}
         )
-    except role_service.EscalationBlocked as exc:
+    except role_service.AssignmentRefused as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "escalation_blocked", "keys": sorted(exc.keys)},
+            detail={
+                "code": exc.refusal.reason.value,
+                "keys": sorted(exc.refusal.keys),
+            },
         )
     except role_service.LastSuperAdmin:
         raise HTTPException(
