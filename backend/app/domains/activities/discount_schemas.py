@@ -38,6 +38,8 @@ class DiscountCodeCreate(BaseModel):
 
 
 class DiscountCodeUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     code: NonBlank(50) | None = None
 
     _normalize_code = field_validator("code")(normalize_code)

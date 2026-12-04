@@ -81,6 +81,8 @@ class MailingConfigView(BaseModel):
 
 
 class MailSecretUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # None = leave unchanged; a value = replace; clear=True = wipe. ``secret``
     # overrides whether the value is encrypted (defaults to True for these fields).
     value: str | None = None
@@ -89,12 +91,16 @@ class MailSecretUpdate(BaseModel):
 
 
 class MailResendUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # Non-secret string fields: None = unchanged, "" = clear, value = set.
     from_email: str | None = None
     api_key: MailSecretUpdate | None = None
 
 
 class MailSmtpUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     host: str | None = None
     # Port and security: None = unchanged; a value is stored as text like any
     # field. An unrecognised security mode is refused by the Literal rather than
@@ -128,12 +134,16 @@ class MailSmtpUpdate(BaseModel):
 
 
 class MailSendpulseUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     from_email: str | None = None
     from_name: str | None = None
     api_key: MailSecretUpdate | None = None
 
 
 class MailingConfigUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # Presence is checked via model_fields_set so an explicit null (clear active
     # provider) is distinguishable from "not provided".
     active_provider: Literal["resend", "smtp", "sendpulse"] | None = None
@@ -171,6 +181,8 @@ class CommunicationsConfigView(BaseModel):
 
 
 class CommunicationsConfigUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # Sparse: only the keys present are changed. A mandatory key, or one absent
     # from the catalog, is rejected rather than silently ignored.
     templates: dict[str, bool]

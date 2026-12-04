@@ -18,6 +18,8 @@ class OrganizationAddressResponse(BaseModel):
 
 
 class OrganizationAddressUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     address_line1: NonBlank(255)
     address_line2: str | None = Field(default=None, max_length=255)
     city: NonBlank(100)

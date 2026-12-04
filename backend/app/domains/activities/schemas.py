@@ -30,6 +30,8 @@ class ActivityModalityCreate(BaseModel):
 
 
 class ActivityModalityUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     description: str | None = Field(default=None, max_length=2000)
     max_participants: int | None = Field(default=None, ge=0)
@@ -82,6 +84,8 @@ class ActivityPriceCreate(BaseModel):
 
 
 class ActivityPriceUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     description: str | None = Field(default=None, max_length=2000)
     amount: float | None = Field(default=None, ge=0)
@@ -192,6 +196,8 @@ class ActivityCreate(BaseModel):
 
 
 class ActivityUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     description: str | None = Field(default=None, max_length=5000)
     short_description: str | None = Field(default=None, max_length=500)

@@ -63,6 +63,8 @@ class ConceptCreate(BaseModel):
 
 
 class ConceptUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     code: str | None = Field(default=None, max_length=50)
     description: str | None = None
@@ -123,6 +125,8 @@ class ReceiptCreate(BaseModel):
 
 
 class ReceiptUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     description: NonBlank(500) | None = None
     base_amount: Decimal | None = Field(default=None, ge=0)
     vat_rate: Decimal | None = Field(default=None, ge=0, le=100)
@@ -328,6 +332,8 @@ class MandateCreate(BaseModel):
 
 
 class MandateUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     debtor_name: NonBlank(255) | None = None
     debtor_iban: str | None = Field(default=None, min_length=5, max_length=34)
 
@@ -450,6 +456,8 @@ class PaymentProviderCreate(BaseModel):
 
 
 class PaymentProviderUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     display_name: NonBlank(255) | None = None
     status: str | None = Field(default=None, pattern=r"^(active|test|disabled)$")
     config: dict | None = None

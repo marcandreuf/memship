@@ -118,17 +118,24 @@ class TestMembersUpdateFilter:
         user, member = mine
 
         r = client.put(
-            f"/api/v1/members/{member.id}", json={"notes": "hi"}, cookies=_cookie(user)
+            f"/api/v1/members/{member.id}",
+            json={"first_name": "Edited"},
+            cookies=_cookie(user),
         )
 
-        assert r.status_code in (200, 422)
+        assert r.status_code == 200
 
     def test_self_service_account_may_not_edit_another(self, client, db, org, mine, theirs):
+        """A real field, deliberately: since #387 an unknown one is answered
+        422 at validation, before this filter runs, so a junk payload would
+        prove the schema and not the authorization."""
         user, _ = mine
         _, other_member = theirs
 
         r = client.put(
-            f"/api/v1/members/{other_member.id}", json={"notes": "hi"}, cookies=_cookie(user)
+            f"/api/v1/members/{other_member.id}",
+            json={"first_name": "Hacked"},
+            cookies=_cookie(user),
         )
 
         assert r.status_code == 403

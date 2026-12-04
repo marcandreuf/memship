@@ -32,6 +32,8 @@ class EntityCreate(BaseModel):
 
 
 class EntityUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     kind: NonBlank(50) | None = None
     name: NonBlank(255) | None = None
     legal_name: str | None = Field(default=None, max_length=255)
@@ -54,6 +56,8 @@ class EntityAddressResponse(BaseModel):
 
 
 class EntityAddressUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     address_line1: NonBlank(255)
     address_line2: str | None = Field(default=None, max_length=255)
     city: NonBlank(100)

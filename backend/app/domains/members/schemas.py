@@ -38,6 +38,8 @@ class MembershipTypeCreate(BaseModel):
 
 
 class MembershipTypeUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     description: str | None = Field(default=None, max_length=2000)
     group_id: int | None = None
@@ -134,6 +136,8 @@ class MemberSelfUpdate(BaseModel):
     ``internal_notes`` (admin-only). ``MemberUpdate`` adds those back for
     callers holding ``members.write``.
     """
+
+    model_config = {"extra": "forbid"}
 
     first_name: NonBlank(100) | None = None
     last_name: NonBlank(100) | None = None
@@ -283,6 +287,8 @@ class GroupCreate(BaseModel):
 
 
 class GroupUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     description: str | None = Field(default=None, max_length=2000)
     is_billable: bool | None = None

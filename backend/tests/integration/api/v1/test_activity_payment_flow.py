@@ -42,9 +42,14 @@ class TestPaymentFlow:
             json={"payment_flow": "pay_to_confirm", "name": "Renamed"},
         )
 
-        assert response.status_code == 200
-        assert response.json()["name"] == "Renamed"
-        assert response.json()["payment_flow"] == "legacy"
+        # Immutability by omission from the update schema now answers 422
+        # rather than a 200 that silently dropped the field and applied the
+        # rest (#387): the caller is told the flow cannot be changed, and the
+        # rename does not half-apply.
+        assert response.status_code == 422
+        db.refresh(activity)
+        assert activity.payment_flow == "legacy"
+        assert activity.name != "Renamed"
 
     def test_the_list_carries_the_flow(self, client, db):
         admin = _create_user(db, "admin", "-flow-list")

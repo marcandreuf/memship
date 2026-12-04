@@ -48,6 +48,8 @@ class SsoConfigView(BaseModel):
 
 
 class SsoSecretUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # None = leave unchanged; a value = replace; clear=True = wipe. ``secret``
     # overrides whether the value is encrypted (defaults to True for these fields).
     value: str | None = None
@@ -56,6 +58,8 @@ class SsoSecretUpdate(BaseModel):
 
 
 class SsoGoogleUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     enabled: bool | None = None
     # Non-secret string fields: None = unchanged, "" = clear, value = set.
     client_id: str | None = None
@@ -63,6 +67,8 @@ class SsoGoogleUpdate(BaseModel):
 
 
 class SsoAppleUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     enabled: bool | None = None
     client_id: str | None = None
     team_id: str | None = None
@@ -71,5 +77,7 @@ class SsoAppleUpdate(BaseModel):
 
 
 class SsoConfigUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     google: SsoGoogleUpdate | None = None
     apple: SsoAppleUpdate | None = None

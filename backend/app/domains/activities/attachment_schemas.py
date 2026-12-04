@@ -19,6 +19,8 @@ class ActivityAttachmentTypeCreate(BaseModel):
 
 
 class ActivityAttachmentTypeUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: NonBlank(255) | None = None
     description: str | None = Field(default=None, max_length=2000)
     allowed_extensions: list[str] | None = None

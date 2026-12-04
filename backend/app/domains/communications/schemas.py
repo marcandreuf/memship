@@ -31,6 +31,8 @@ class AnnouncementCreate(BaseModel):
 
 
 class AnnouncementUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # All optional — a partial edit of a draft. The merged target is validated
     # in the service (a partial body can't be cross-checked here).
     subject: NonBlank(200) | None = None

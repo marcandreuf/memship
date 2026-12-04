@@ -28,6 +28,8 @@ class ContactCreate(BaseModel):
 
 
 class ContactUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     contact_type_id: int | None = None
     value: NonBlank(255) | None = None
     label: str | None = Field(default=None, max_length=100)
