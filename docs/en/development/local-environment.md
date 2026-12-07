@@ -115,7 +115,7 @@ only touches a copy.
 | Backend API | http://localhost:8003 |
 | API docs (Swagger) | http://localhost:8003/api/docs |
 | Database | localhost:5433 |
-| Test database | localhost:5434 (started by `dev.sh test`) |
+| Test database | container-only, no host port (started by `dev.sh test`) |
 | Redis | localhost:6379 |
 | Adminer (DB UI) | http://localhost:8181, not started by `dev.sh`, see below |
 
@@ -221,15 +221,18 @@ Only queued mail goes through the worker. Configure through the Mailing screen t
 
 1,368 tests in about 40 seconds. They run in a throwaway `tests` container against `db-test`,
 whose data directory is a tmpfs, so a run leaves nothing behind. Everything after `test` goes
-straight to pytest.
+straight to pytest. The whole test profile runs under a Compose project derived from the checkout
+path, and none of its services pins a container name or a host port, so suites started
+concurrently from separate git worktrees get disjoint containers instead of resetting each
+other's database mid-run.
 
-The container points Celery at `redis://redis:6379/15` rather than the default. The suite enqueues
-tasks, registering a member fires verification and confirmation emails, and the default broker
-URL is `localhost:6379`, which on a host machine happens to be the dev Redis. So a host run was
-publishing test-triggered tasks into the *dev* broker on database 0, where the dev worker picked
-them up and ran them against the dev database. Database 15 has no consumer, so a task an assertion
-provokes goes nowhere. (It is also what keeps the suite fast: with no listener at all, kombu retries
-each publish for ~19 seconds, that alone took one file from 3s to 9m53s.)
+The container points Celery at `redis-test`, the test profile's own broker, rather than the
+default. The suite enqueues tasks, registering a member fires verification and confirmation
+emails, and the default broker URL is `localhost:6379`, which on a host machine happens to be the
+dev Redis. So a host run was publishing test-triggered tasks into the *dev* broker, where the dev
+worker picked them up and ran them against the dev database. `redis-test` has no consumer, so a
+task an assertion provokes goes nowhere. (It is also what keeps the suite fast: with no listener
+at all, kombu retries each publish for ~19 seconds, that alone took one file from 3s to 9m53s.)
 
 That container is the only place the `dev` stage of `backend/docker/Dockerfile` is built. It
 carries the `dev` extra (pytest, xdist, factory-boy) that the shipped image deliberately leaves

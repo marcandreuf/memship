@@ -10,7 +10,7 @@
 #
 # That is a normal state to be in rather than an exotic one: `./scripts/dev.sh
 # test` runs the backend suite in a throwaway container and tears it down,
-# leaving `memship-db-test` and `memship-redis` up and **no API**. Starting the
+# leaving the test profile's database and redis up and **no API**. Starting the
 # e2e suite straight afterwards looks like a catastrophic regression.
 #
 # Shared by both runners so the address cannot drift between them. Sourced for
