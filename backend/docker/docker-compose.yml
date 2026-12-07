@@ -139,11 +139,14 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # The test profile runs under a per-checkout compose project — `dev.sh test`
+  # passes -p — so suites started from parallel worktrees get disjoint
+  # containers (#672). That is why no service in the profile pins a
+  # container_name or publishes a host port: both are daemon-global, so a fixed
+  # one would be shared across projects again, which is exactly the collision
+  # the scoping removes.
   db-test:
     image: postgres:15-alpine
-    container_name: memship-db-test
-    ports:
-      - "${DEV_BIND:-127.0.0.1}:5434:5432"
     environment:
       - POSTGRES_USER=memship
       - POSTGRES_PASSWORD=memship
@@ -158,6 +161,20 @@ services:
       timeout: 5s
       retries: 5
 
+  # The suite's Celery broker. The dev redis cannot serve here: its fixed
+  # container_name and host port are daemon-global, which the per-checkout
+  # project cannot share — and a broker of the profile's own means no worker is
+  # ever attached to consume what a test enqueues.
+  redis-test:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - test
+
   # The backend test suite, in a container. It is the only service that builds
   # the Dockerfile's `dev` stage, so api/worker/beat keep running the production
   # image and the dev stack still validates what ships.
@@ -170,7 +187,6 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: dev
-    container_name: memship-tests
     # The WHOLE repository, not just backend/. Two unit suites deliberately read
     # across the repo — test_permission_i18n.py compares the permission registry
     # against frontend/locales, and test_deployment_env.py parses the root
@@ -194,17 +210,19 @@ services:
       # settings default, which names localhost:5434 — the host's view of
       # db-test, and unreachable from inside a container.
       - DATABASE_TEST_URL=postgresql://memship:memship@db-test:5432/memship_test_db
-      # A reachable broker, on a Redis database the dev worker never consumes.
-      # The suite enqueues Celery tasks (registration triggers verification and
-      # confirmation email tasks), and the default broker URL is localhost:6379
-      # — which on the host happens to be the dev Redis, but inside a container
-      # is nothing. Kombu then retries the publish for ~19s before giving up, on
-      # every enqueue: one integration file went from 3s to 9m53s, with the
-      # slowest tests landing on exact multiples of that stall.
+      # A reachable broker with no consumer. The suite enqueues Celery tasks
+      # (registration triggers verification and confirmation email tasks), and
+      # the default broker URL is localhost:6379 — which on the host happens to
+      # be the dev Redis, but inside a container is nothing. Kombu then retries
+      # the publish for ~19s before giving up, on every enqueue: one integration
+      # file went from 3s to 9m53s, with the slowest tests landing on exact
+      # multiples of that stall.
       #
-      # Database 15 rather than the worker's 0 so a task enqueued by a test is
-      # never picked up and run against the dev database.
-      - CELERY_BROKER_URL=redis://redis:6379/15
+      # redis-test is the test profile's own instance with nothing listening,
+      # so a task enqueued by a test is never picked up and run against the dev
+      # database — the job redis database 15 did back when the suite shared the
+      # dev redis.
+      - CELERY_BROKER_URL=redis://redis-test:6379/0
       - APP_ENV=development
       # A cache directory in a container that is removed after every run buys
       # nothing, and the host user may not be able to create one.
@@ -212,7 +230,7 @@ services:
     depends_on:
       db-test:
         condition: service_healthy
-      redis:
+      redis-test:
         condition: service_healthy
     profiles:
       - test
