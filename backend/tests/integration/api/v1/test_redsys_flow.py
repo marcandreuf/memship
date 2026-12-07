@@ -290,7 +290,15 @@ class TestRedsysInitiate:
     def test_a_second_attempt_gets_a_fresh_order(self, client, db):
         """Redsys rejects an order number it has already seen (SIS0051), so
         reusing the receipt id meant one shot per receipt: after a decline or an
-        abandoned TPV page, that receipt could never be paid online again."""
+        abandoned TPV page, that receipt could never be paid online again.
+
+        The nonce source is pinned to two known draws. Left random, the draws
+        collide once in 10,000 runs — an outcome `build_order_id` permits and
+        a retry resolves, not a defect this test should fail on (#650). What
+        the endpoint promises is that the second initiate draws a fresh nonce
+        instead of reusing the stored order, and that holds either way."""
+        from unittest.mock import patch
+
         _create_org(db)
         person = _create_person(db, suffix="ini-retry")
         user = _create_user(db, person=person, role="admin", suffix="ini-retry")
@@ -298,18 +306,23 @@ class TestRedsysInitiate:
         receipt = _create_receipt(db, member)
         _create_redsys_provider(db)
 
-        first = client.post(
-            f"/api/v1/receipts/{receipt.id}/redsys/initiate",
-            cookies=_auth_cookie(user),
-            json={},
-        ).json()["ds_order"]
-        second = client.post(
-            f"/api/v1/receipts/{receipt.id}/redsys/initiate",
-            cookies=_auth_cookie(user),
-            json={},
-        ).json()["ds_order"]
+        with patch(
+            "app.domains.billing.providers.redsys_provider.secrets.randbelow",
+            side_effect=[7973, 7974],
+        ):
+            first = client.post(
+                f"/api/v1/receipts/{receipt.id}/redsys/initiate",
+                cookies=_auth_cookie(user),
+                json={},
+            ).json()["ds_order"]
+            second = client.post(
+                f"/api/v1/receipts/{receipt.id}/redsys/initiate",
+                cookies=_auth_cookie(user),
+                json={},
+            ).json()["ds_order"]
 
-        assert first != second
+        assert first == f"7973{receipt.id:08d}"
+        assert second == f"7974{receipt.id:08d}"
         assert receipt_id_from_order(second) == receipt.id
         db.refresh(receipt)
         assert receipt.redsys_ds_order == second
