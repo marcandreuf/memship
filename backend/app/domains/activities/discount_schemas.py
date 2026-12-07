@@ -19,6 +19,8 @@ def normalize_code(value: str | None) -> str | None:
 
 
 class DiscountCodeCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     code: Annotated[str, NonBlank(50)]
 
     _normalize_code = field_validator("code")(normalize_code)

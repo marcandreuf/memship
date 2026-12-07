@@ -20,6 +20,8 @@ from app.domains.activities.schemas import (
 
 
 class SpaceCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(200)]
     space_type: str | None = Field(default=None, max_length=50)
     description: str | None = None
@@ -118,6 +120,8 @@ class SlotRepeat(BaseModel):
 
 
 class SpaceSlotCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     slot_date: date
     start_time: time | None = None
     end_time: time | None = None
@@ -172,6 +176,8 @@ class SpaceSlotRead(BaseModel):
 
 
 class BookingCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     space_slot_id: int
 
 

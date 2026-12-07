@@ -9,6 +9,8 @@ from app.core.schema_types import NonBlankText, refuse_null
 
 
 class ReminderCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     content: Annotated[str, NonBlankText(2000)]
     # Omit or null → a plain note; a date → a dated reminder.
     due_date: date | None = None

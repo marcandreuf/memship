@@ -20,6 +20,8 @@ def validate_target(target_type: str, target_id: int | None) -> None:
 
 
 class AnnouncementCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     subject: Annotated[str, NonBlank(200)]
     body: Annotated[str, NonBlankText()]
     target_type: str = Field(..., pattern=TARGET_PATTERN)
