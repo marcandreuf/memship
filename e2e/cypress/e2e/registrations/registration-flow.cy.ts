@@ -19,8 +19,16 @@ describe("Registration Flow", () => {
   it("member sees registrations in My Activities", () => {
     cy.loginAsMember();
     cy.visit("/en/my-activities");
-    // Member should have seeded registrations (shown as cards)
-    cy.contains(/confirmed/i).should("be.visible");
+    // The member's own first card, whatever its status. The seeded seats are
+    // confirmed, but the pay-to-confirm specs register this same member on
+    // activities of their own, so the first page (20, newest first) can be
+    // topped by their pending or cancelled seats while they run — the shape
+    // eligibility-rules 8.5 documents (#117). Scanning the page for a
+    // "confirmed" badge raced them; each card's own status badge does not.
+    cy.get("a[href*='/activities/']")
+      .first()
+      .contains(/confirmed|waitlisted|cancelled|payment pending/i)
+      .should("be.visible");
   });
 });
 
