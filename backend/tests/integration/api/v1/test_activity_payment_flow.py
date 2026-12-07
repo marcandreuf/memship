@@ -24,11 +24,15 @@ class TestPaymentFlow:
     def test_the_flow_cannot_be_chosen_at_creation(self, client, db):
         client.cookies.update(_auth_cookie(_create_user(db, "admin", "-flow-create")))
 
-        data = client.post(
+        response = client.post(
             "/api/v1/activities/", json=_activity_payload(payment_flow="legacy")
-        ).json()
+        )
 
-        assert data["payment_flow"] == "pay_to_confirm"
+        # Immutability by omission from the create schema now answers 422
+        # rather than a 200 that silently dropped the field and created the
+        # activity on the new flow (#387, #673): the caller is told the flow
+        # is not theirs to choose, and no record is created behind the error.
+        assert response.status_code == 422
 
     def test_the_flow_cannot_be_changed_afterwards(self, client, db):
         admin = _create_user(db, "admin", "-flow-update")
