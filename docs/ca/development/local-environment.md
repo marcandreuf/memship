@@ -1,5 +1,5 @@
 <!-- source: en/development/local-environment.md -->
-<!-- source-hash: 2cf76cf56eb5 -->
+<!-- source-hash: b622da1ed199 -->
 
 # Entorn de desenvolupament local
 
@@ -119,7 +119,7 @@ reescriu els teus scripts versionats mentre treballa, i `shelltest` només toca 
 | API del backend | http://localhost:8003 |
 | Documentació de l'API (Swagger) | http://localhost:8003/api/docs |
 | Base de dades | localhost:5433 |
-| Base de dades de test | localhost:5434 (l'arrenca `dev.sh test`) |
+| Base de dades de test | només en contenidor, sense port a l'amfitrió (l'arrenca `dev.sh test`) |
 | Redis | localhost:6379 |
 | Adminer (interfície de BD) | http://localhost:8181, no l'arrenca `dev.sh`, vegeu més avall |
 
@@ -232,14 +232,18 @@ Configura'l des de la pantalla Correu per provar tots dos camins.
 
 1.368 tests en uns 40 segons. S'executen en un contenidor `tests` d'un sol ús contra `db-test`,
 el directori de dades del qual és un tmpfs, així que una execució no deixa res al darrere. Tot el
-que va després de `test` passa directament a pytest.
+que va després de `test` passa directament a pytest. El perfil de test sencer s'executa sota un
+projecte de Compose derivat del camí del checkout, i cap dels seus serveis fixa un nom de
+contenidor ni un port a l'amfitrió, així que dues bateries llançades alhora des de worktrees de
+git diferents obtenen contenidors separats en lloc de reiniciar-se la base de dades l'una a
+l'altra a mitja execució.
 
-El contenidor apunta Celery a `redis://redis:6379/15` en lloc del valor per defecte. La bateria
-encua tasques (registrar un soci dispara correus de verificació i de confirmació), i la URL del
-broker per defecte és `localhost:6379`, que en una màquina amfitriona resulta ser el Redis de
-desenvolupament. Així, una execució a l'amfitrió publicava les tasques provocades pels tests al
-broker *de desenvolupament* a la base de dades 0, on el worker de desenvolupament les recollia i
-les executava contra la base de dades de desenvolupament. La base de dades 15 no té cap
+El contenidor apunta Celery a `redis-test`, el broker propi del perfil de test, en lloc del valor
+per defecte. La bateria encua tasques (registrar un soci dispara correus de verificació i de
+confirmació), i la URL del broker per defecte és `localhost:6379`, que en una màquina amfitriona
+resulta ser el Redis de desenvolupament. Així, una execució a l'amfitrió publicava les tasques
+provocades pels tests al broker *de desenvolupament*, on el worker de desenvolupament les recollia
+i les executava contra la base de dades de desenvolupament. `redis-test` no té cap
 consumidor, així que una tasca que provoca una asserció no va enlloc. (També és el que manté la
 bateria ràpida: sense cap listener, kombu reintenta cada publicació durant ~19 segons, i només
 això va fer passar un fitxer de 3s a 9m53s.)

@@ -1,5 +1,5 @@
 <!-- source: en/development/local-environment.md -->
-<!-- source-hash: 2cf76cf56eb5 -->
+<!-- source-hash: b622da1ed199 -->
 
 # Entorno de desarrollo local
 
@@ -121,7 +121,7 @@ copia.
 | API del backend | http://localhost:8003 |
 | Documentación de la API (Swagger) | http://localhost:8003/api/docs |
 | Base de datos | localhost:5433 |
-| Base de datos de pruebas | localhost:5434 (la arranca `dev.sh test`) |
+| Base de datos de pruebas | solo en contenedor, sin puerto en el host (la arranca `dev.sh test`) |
 | Redis | localhost:6379 |
 | Adminer (interfaz de la base de datos) | http://localhost:8181, no lo arranca `dev.sh`, ver más abajo |
 
@@ -233,14 +233,18 @@ desde la pantalla de Correo para probar los dos caminos.
 
 1.368 pruebas en unos 40 segundos. Se ejecutan en un contenedor `tests` desechable contra
 `db-test`, cuyo directorio de datos es un tmpfs, así que una ejecución no deja nada detrás. Todo lo
-que va después de `test` pasa directamente a pytest.
+que va después de `test` pasa directamente a pytest. El perfil de pruebas entero se ejecuta bajo un
+proyecto de Compose derivado de la ruta del checkout, y ninguno de sus servicios fija un nombre de
+contenedor ni un puerto en el host, así que dos baterías lanzadas a la vez desde worktrees de git
+distintos obtienen contenedores separados en lugar de reiniciarse la base de datos la una a la otra
+a mitad de ejecución.
 
-El contenedor apunta Celery a `redis://redis:6379/15` en lugar de al valor por defecto. La batería
-encola tareas (dar de alta un socio dispara los correos de verificación y de confirmación), y la URL
-del broker por defecto es `localhost:6379`, que en una máquina host resulta ser el Redis de
-desarrollo. Así que una ejecución en el host publicaba tareas disparadas por las pruebas en el
-broker *de desarrollo*, en la base de datos 0, donde el worker de desarrollo las recogía y las
-ejecutaba contra la base de datos de desarrollo. La base de datos 15 no tiene consumidor, así que
+El contenedor apunta Celery a `redis-test`, el broker propio del perfil de pruebas, en lugar de al
+valor por defecto. La batería encola tareas (dar de alta un socio dispara los correos de
+verificación y de confirmación), y la URL del broker por defecto es `localhost:6379`, que en una
+máquina host resulta ser el Redis de desarrollo. Así que una ejecución en el host publicaba tareas
+disparadas por las pruebas en el broker *de desarrollo*, donde el worker de desarrollo las recogía
+y las ejecutaba contra la base de datos de desarrollo. `redis-test` no tiene consumidor, así que
 una tarea que provoca una aserción no va a ninguna parte. (Es también lo que mantiene rápida la
 batería: sin ningún oyente, kombu reintenta cada publicación durante ~19 segundos, y solo eso
 llevó un fichero de 3s a 9m53s.)

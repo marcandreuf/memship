@@ -19,6 +19,13 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKEND_COMPOSE="$REPO_ROOT/backend/docker/docker-compose.yml"
 FRONTEND_DIR="$REPO_ROOT/frontend"
 
+# The test profile runs under a compose project derived from this checkout's
+# path, so concurrent `dev.sh test` runs from separate worktrees get disjoint
+# containers instead of resetting each other's shared db-test mid-suite (#672).
+# The dev stack proper keeps the default project: it is a singleton by design
+# (one :8003, one :5433).
+TEST_PROJECT="memship-test-$(printf '%s' "$REPO_ROOT" | cksum | cut -d' ' -f1)"
+
 # The super admin that `seed demo` and `passwd` act on. It has to satisfy the
 # login schema's email pattern — ^[^@\s]+@[^@\s]+\.[^@\s]+$ in
 # backend/app/domains/auth/schemas.py — which needs a dot in the domain.
@@ -45,10 +52,14 @@ backend_start() {
 
 backend_stop() {
     echo -e "${YELLOW}x${NC} Stopping backend services..."
-    # The profiles matter: `dev.sh test` starts db-test under `test` and adminer
-    # runs under `tools`. Without them "stop all" leaves those containers up and
-    # the network attached, which surfaces as "Resource is still in use".
+    # The profiles matter: adminer runs under `tools` (and a checkout from
+    # before #672 may still have test containers in this project). Without them
+    # "stop all" leaves those containers up and the network attached, which
+    # surfaces as "Resource is still in use".
     docker compose -f "$BACKEND_COMPOSE" --profile test --profile tools down
+    # `dev.sh test` leaves db-test and redis-test up in this checkout's own
+    # project (#672), which the line above cannot see.
+    docker compose -f "$BACKEND_COMPOSE" -p "$TEST_PROJECT" --profile test down
     echo -e "${GREEN}+${NC} Backend services stopped"
 }
 
@@ -293,6 +304,7 @@ case "$ACTION" in
         (cd "$FRONTEND_DIR" && ./dev.sh stop) 2>/dev/null || true
         echo -e "${YELLOW}x${NC} Stopping all backend services (including test db)..."
         docker compose -f "$BACKEND_COMPOSE" --profile test --profile tools down -v
+        docker compose -f "$BACKEND_COMPOSE" -p "$TEST_PROJECT" --profile test down
         echo -e "${GREEN}+${NC} Rebuilding and starting backend services..."
         docker compose -f "$BACKEND_COMPOSE" up -d --build
         echo -e "${BLUE}i${NC} Waiting for API to be ready (migrations + startup)..."
@@ -318,10 +330,14 @@ case "$ACTION" in
         # added to a model was invisible to the tests until someone restarted
         # the container by hand, and the failures named the column as missing
         # from the model (#274). Costs a Postgres start on tmpfs, ~2 s.
+        #
+        # -p scopes the whole run to this checkout's own project, so a suite
+        # started from another worktree keeps its own db-test and this rm
+        # cannot pull a container out from under it (#672).
         echo -e "${BLUE}i${NC} Running backend tests (container)..."
         shift
-        docker compose -f "$BACKEND_COMPOSE" --profile test rm -sf db-test > /dev/null 2>&1 || true
-        docker compose -f "$BACKEND_COMPOSE" --profile test run --rm tests \
+        docker compose -f "$BACKEND_COMPOSE" -p "$TEST_PROJECT" --profile test rm -sf db-test > /dev/null 2>&1 || true
+        docker compose -f "$BACKEND_COMPOSE" -p "$TEST_PROJECT" --profile test run --rm tests \
             pytest "${@:-tests/}"
         ;;
     shell)
