@@ -1,6 +1,7 @@
 """Discount code schemas."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -18,7 +19,7 @@ def normalize_code(value: str | None) -> str | None:
 
 
 class DiscountCodeCreate(BaseModel):
-    code: NonBlank(50)
+    code: Annotated[str, NonBlank(50)]
 
     _normalize_code = field_validator("code")(normalize_code)
     description: str | None = Field(default=None, max_length=2000)
@@ -40,7 +41,7 @@ class DiscountCodeCreate(BaseModel):
 class DiscountCodeUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    code: NonBlank(50) | None = None
+    code: Annotated[str, NonBlank(50)] | None = None
 
     _normalize_code = field_validator("code")(normalize_code)
     description: str | None = Field(default=None, max_length=2000)
@@ -80,7 +81,7 @@ class DiscountCodeResponse(BaseModel):
 
 
 class ValidateDiscountRequest(BaseModel):
-    code: NonBlank(50)
+    code: Annotated[str, NonBlank(50)]
 
     _normalize_code = field_validator("code")(normalize_code)
 

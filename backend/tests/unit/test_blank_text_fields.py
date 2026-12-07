@@ -8,6 +8,7 @@ field added later with the old `Field(min_length=1)` fails here.
 
 import importlib
 import pkgutil
+from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -108,10 +109,12 @@ def test_an_update_cannot_null_a_required_text_field(model, name, adapter):
 
 
 def test_non_blank_strips():
-    assert TypeAdapter(NonBlank(10)).validate_python("  Aina \t") == "Aina"
+    adapter = TypeAdapter(Annotated[str, NonBlank(10)])
+    assert adapter.validate_python("  Aina \t") == "Aina"
 
 
 def test_non_blank_text_keeps_the_text_as_typed():
+    adapter = TypeAdapter(Annotated[str, NonBlankText(100)])
     text = "  1. Indented clause\n"
-    assert TypeAdapter(NonBlankText(100)).validate_python(text) == text
-    assert _rejects(TypeAdapter(NonBlankText(100)), " \n\t ")
+    assert adapter.validate_python(text) == text
+    assert _rejects(adapter, " \n\t ")

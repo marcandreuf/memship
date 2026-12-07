@@ -213,9 +213,12 @@ jobs:
   #
   # Only `F`. The rule set is argued in `backend/pyproject.toml`; the short
   # version is that the full default set is four-fifths FastAPI false
-  # positives, and a gate nobody can trust is not a gate. mypy is deliberately
-  # NOT here yet: 55 of its 82 findings are one false positive repeated, and it
-  # needs that suppressed before it can mean anything. Tracked separately.
+  # positives, and a gate nobody can trust is not a gate.
+  #
+  # mypy joined once #525 rewrote the schema field pattern that accounted for
+  # three quarters of its output. Its configuration — why it runs without
+  # site-packages, and which modules carry the known backlog (#526, #357) — is
+  # argued in `backend/pyproject.toml` too.
   lint:
     name: Backend Lint
     needs: changes
@@ -246,6 +249,10 @@ jobs:
       - name: Ruff
         working-directory: backend
         run: uv run ruff check app/
+
+      - name: Mypy
+        working-directory: backend
+        run: uv run mypy app/
 
   unit:
     name: Unit Tests

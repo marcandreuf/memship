@@ -1,6 +1,8 @@
 """Contact schemas for person contact info."""
 
 
+from typing import Annotated
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.schema_types import NonBlank, refuse_null
@@ -22,7 +24,7 @@ class ContactResponse(BaseModel):
 
 class ContactCreate(BaseModel):
     contact_type_id: int | None = None
-    value: NonBlank(255)
+    value: Annotated[str, NonBlank(255)]
     label: str | None = Field(default=None, max_length=100)
     is_primary: bool = False
 
@@ -31,7 +33,7 @@ class ContactUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
     contact_type_id: int | None = None
-    value: NonBlank(255) | None = None
+    value: Annotated[str, NonBlank(255)] | None = None
     label: str | None = Field(default=None, max_length=100)
     is_primary: bool | None = None
 

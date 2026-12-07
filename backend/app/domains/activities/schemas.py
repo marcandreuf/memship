@@ -1,7 +1,7 @@
 """Activity, modality, and price schemas."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -22,7 +22,7 @@ def unique_methods(methods: list[str] | None) -> list[str] | None:
 
 
 class ActivityModalityCreate(BaseModel):
-    name: NonBlank(255)
+    name: Annotated[str, NonBlank(255)]
     description: str | None = Field(default=None, max_length=2000)
     max_participants: int | None = Field(default=None, ge=0)
     registration_deadline: datetime | None = None
@@ -32,7 +32,7 @@ class ActivityModalityCreate(BaseModel):
 class ActivityModalityUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     description: str | None = Field(default=None, max_length=2000)
     max_participants: int | None = Field(default=None, ge=0)
     registration_deadline: datetime | None = None
@@ -60,7 +60,7 @@ class ActivityModalityResponse(BaseModel):
 
 
 class ActivityPriceCreate(BaseModel):
-    name: NonBlank(255) = "General Price"
+    name: Annotated[str, NonBlank(255)] = "General Price"
     description: str | None = Field(default=None, max_length=2000)
     amount: float = Field(ge=0)
     # ``ge=1``: 0 is not a modality, it is an emptied form field that reached
@@ -86,7 +86,7 @@ class ActivityPriceCreate(BaseModel):
 class ActivityPriceUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     description: str | None = Field(default=None, max_length=2000)
     amount: float | None = Field(default=None, ge=0)
     # ``ge=1``: 0 is not a modality, it is an emptied form field that reached
@@ -148,7 +148,7 @@ class ActivityPriceResponse(BaseModel):
 
 
 class ActivityCreate(BaseModel):
-    name: NonBlank(255)
+    name: Annotated[str, NonBlank(255)]
     description: str | None = Field(default=None, max_length=5000)
     short_description: str | None = Field(default=None, max_length=500)
     starts_at: datetime
@@ -198,7 +198,7 @@ class ActivityCreate(BaseModel):
 class ActivityUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     description: str | None = Field(default=None, max_length=5000)
     short_description: str | None = Field(default=None, max_length=500)
     starts_at: datetime | None = None

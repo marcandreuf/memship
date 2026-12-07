@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -42,7 +43,7 @@ def zero_vat_for_donation(data: object, kind_field: str) -> object:
 
 
 class ConceptCreate(BaseModel):
-    name: NonBlank(255)
+    name: Annotated[str, NonBlank(255)]
     code: str | None = Field(default=None, max_length=50)
     description: str | None = None
     concept_type: str = Field(
@@ -65,7 +66,7 @@ class ConceptCreate(BaseModel):
 class ConceptUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     code: str | None = Field(default=None, max_length=50)
     description: str | None = None
     default_amount: Decimal | None = Field(default=None, ge=0)
@@ -104,7 +105,7 @@ class ReceiptCreate(BaseModel):
     concept_id: int | None = None
     registration_id: int | None = None
     origin: str = Field(pattern=r"^(membership|activity|manual|service|donation)$")
-    description: NonBlank(500)
+    description: Annotated[str, NonBlank(500)]
     base_amount: Decimal = Field(ge=0)
     vat_rate: Decimal = Field(default=21.00, ge=0, le=100)
     discount_amount: Decimal | None = Field(default=None, ge=0)
@@ -127,7 +128,7 @@ class ReceiptCreate(BaseModel):
 class ReceiptUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    description: NonBlank(500) | None = None
+    description: Annotated[str, NonBlank(500)] | None = None
     base_amount: Decimal | None = Field(default=None, ge=0)
     vat_rate: Decimal | None = Field(default=None, ge=0, le=100)
     discount_amount: Decimal | None = Field(default=None, ge=0)
@@ -153,7 +154,7 @@ class ReceiptPayRequest(BaseModel):
 
     payment_method: str
     payment_date: date | None = None
-    gateway_reference: NonBlank(255) | None = None
+    gateway_reference: Annotated[str, NonBlank(255)] | None = None
 
     @field_validator("payment_method")
     @classmethod
@@ -173,7 +174,7 @@ class ReceiptPayRequest(BaseModel):
 
 
 class ReceiptReturnRequest(BaseModel):
-    return_reason: NonBlank(255)
+    return_reason: Annotated[str, NonBlank(255)]
     return_date: date | None = None
 
 
@@ -185,7 +186,7 @@ class CreditNoteCreate(BaseModel):
     it credits everything not yet credited.
     """
 
-    reason: NonBlank(500)
+    reason: Annotated[str, NonBlank(500)]
     amount: Decimal | None = Field(default=None, gt=0)
     notes: str | None = None
 
@@ -318,7 +319,7 @@ class EligibleReceiptResponse(ReceiptResponse):
 
 class MandateCreate(BaseModel):
     party_id: int
-    debtor_name: NonBlank(255)
+    debtor_name: Annotated[str, NonBlank(255)]
     debtor_iban: str = Field(min_length=5, max_length=34)
     _clean_iban = field_validator("debtor_iban", mode="before")(normalize_pasted_iban)
     _check_iban = field_validator("debtor_iban")(refuse_invalid_iban)
@@ -334,7 +335,7 @@ class MandateCreate(BaseModel):
 class MandateUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    debtor_name: NonBlank(255) | None = None
+    debtor_name: Annotated[str, NonBlank(255)] | None = None
     debtor_iban: str | None = Field(default=None, min_length=5, max_length=34)
 
     _clean_iban = field_validator("debtor_iban", mode="before")(normalize_pasted_iban)
@@ -397,7 +398,7 @@ class ReturnEntry(BaseModel):
     would look.
     """
 
-    receipt_number: NonBlank(50)
+    receipt_number: Annotated[str, NonBlank(50)]
     reason: str | None = Field(default=None, max_length=255)
 
 
@@ -448,8 +449,8 @@ class RemittanceDetailResponse(RemittanceResponse):
 
 
 class PaymentProviderCreate(BaseModel):
-    provider_type: NonBlank(50)
-    display_name: NonBlank(255)
+    provider_type: Annotated[str, NonBlank(50)]
+    display_name: Annotated[str, NonBlank(255)]
     status: str = Field(default="disabled", pattern=r"^(active|test|disabled)$")
     config: dict = Field(default_factory=dict)
     is_default: bool = False
@@ -458,7 +459,7 @@ class PaymentProviderCreate(BaseModel):
 class PaymentProviderUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    display_name: NonBlank(255) | None = None
+    display_name: Annotated[str, NonBlank(255)] | None = None
     status: str | None = Field(default=None, pattern=r"^(active|test|disabled)$")
     config: dict | None = None
     is_default: bool | None = None

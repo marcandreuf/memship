@@ -1,6 +1,7 @@
 """Activity consent and registration consent schemas."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -10,8 +11,8 @@ from app.core.schema_types import NonBlank, NonBlankText, refuse_null
 # --- ActivityConsent ---
 
 class ActivityConsentCreate(BaseModel):
-    title: NonBlank(255)
-    content: NonBlankText(10000)
+    title: Annotated[str, NonBlank(255)]
+    content: Annotated[str, NonBlankText(10000)]
     is_mandatory: bool = True
     display_order: int = Field(default=1, ge=0)
 
@@ -19,8 +20,8 @@ class ActivityConsentCreate(BaseModel):
 class ActivityConsentUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    title: NonBlank(255) | None = None
-    content: NonBlankText(10000) | None = None
+    title: Annotated[str, NonBlank(255)] | None = None
+    content: Annotated[str, NonBlankText(10000)] | None = None
     is_mandatory: bool | None = None
     display_order: int | None = None
     is_active: bool | None = None

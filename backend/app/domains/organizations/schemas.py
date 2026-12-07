@@ -1,6 +1,7 @@
 """Organization settings schemas."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -86,7 +87,7 @@ class OrganizationBrandingResponse(BaseModel):
 class OrganizationSettingsUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     legal_name: str | None = Field(default=None, max_length=255)
     email: Email | None = None
     phone: str | None = Field(default=None, max_length=50)

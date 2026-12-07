@@ -7,6 +7,7 @@ exclude it.
 """
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -24,8 +25,8 @@ class EntityResponse(BaseModel):
 
 
 class EntityCreate(BaseModel):
-    kind: NonBlank(50)
-    name: NonBlank(255)
+    kind: Annotated[str, NonBlank(50)]
+    name: Annotated[str, NonBlank(255)]
     legal_name: str | None = Field(default=None, max_length=255)
     national_id: str | None = Field(default=None, max_length=50)
     email: Email | None = None
@@ -34,8 +35,8 @@ class EntityCreate(BaseModel):
 class EntityUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    kind: NonBlank(50) | None = None
-    name: NonBlank(255) | None = None
+    kind: Annotated[str, NonBlank(50)] | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     legal_name: str | None = Field(default=None, max_length=255)
     national_id: str | None = Field(default=None, max_length=50)
     email: Email | None = None
@@ -58,9 +59,9 @@ class EntityAddressResponse(BaseModel):
 class EntityAddressUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    address_line1: NonBlank(255)
+    address_line1: Annotated[str, NonBlank(255)]
     address_line2: str | None = Field(default=None, max_length=255)
-    city: NonBlank(100)
+    city: Annotated[str, NonBlank(100)]
     state_province: str | None = Field(default=None, max_length=100)
     postal_code: str | None = Field(default=None, max_length=20)
     country: str = Field(default="ES", max_length=3)
