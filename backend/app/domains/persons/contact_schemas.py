@@ -23,6 +23,8 @@ class ContactResponse(BaseModel):
 
 
 class ContactCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     contact_type_id: int | None = None
     value: Annotated[str, NonBlank(255)]
     label: str | None = Field(default=None, max_length=100)

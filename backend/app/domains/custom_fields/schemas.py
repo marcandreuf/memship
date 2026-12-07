@@ -42,6 +42,8 @@ def _check_labels(labels: dict[str, str] | None):
 
 
 class CustomFieldDefinitionCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     # Immutable after creation — it is the API key values are addressed by.
     key: str = Field(min_length=1, max_length=50, pattern=r"^[a-z][a-z0-9_]*$")
     field_type: CustomFieldType

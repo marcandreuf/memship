@@ -18,6 +18,8 @@ def check_age_range(min_age: int | None, max_age: int | None) -> None:
 
 
 class MembershipTypeCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(255)]
     slug: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
     description: str | None = Field(default=None, max_length=2000)
@@ -78,6 +80,8 @@ class MembershipTypeResponse(BaseModel):
 # --- Member ---
 
 class MemberCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     first_name: Annotated[str, NonBlank(100)]
     last_name: Annotated[str, NonBlank(100)]
     email: Email | None = None
@@ -278,6 +282,8 @@ class MemberApprovalResponse(BaseModel):
 # --- Group ---
 
 class GroupCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(255)]
     slug: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
     description: str | None = Field(default=None, max_length=2000)

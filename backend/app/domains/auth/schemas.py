@@ -141,6 +141,8 @@ class RoleRead(BaseModel):
 
 
 class RoleCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(100)]
     description: str | None = None
     permission_keys: list[str] = []
@@ -213,6 +215,8 @@ class InvitationCreate(BaseModel):
     generated credential is ever transmitted and the member record carries the
     name they call themselves (#63, decision 3).
     """
+
+    model_config = {"extra": "forbid"}
 
     email: Email
     role_id: int

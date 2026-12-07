@@ -449,9 +449,10 @@ memship/
   — the single place deciding its flags. The Next.js proxy copies the `Set-Cookie` header
   through; it does not mint the cookie. There is no bearer-token path
 - Password hashing: argon2
-- Update schemas declare `extra="forbid"`: a field the schema will not write is a
-  422, never a silent 200 (#387). `tests/unit/test_update_schemas_forbid.py` walks
-  every `*Update` schema and enforces it
+- Update and Create schemas declare `extra="forbid"`: a field the schema will not
+  write is a 422, never a silent 200 (#387, #673).
+  `tests/unit/test_write_schemas_forbid.py` walks every `*Update` and `*Create`
+  schema and enforces it
 - Tests: pytest, integration tests use TestClient with real PostgreSQL
 
 ### Frontend

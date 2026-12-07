@@ -11,6 +11,8 @@ from app.core.schema_types import NonBlank, NonBlankText, refuse_null
 # --- ActivityConsent ---
 
 class ActivityConsentCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     title: Annotated[str, NonBlank(255)]
     content: Annotated[str, NonBlankText(10000)]
     is_mandatory: bool = True

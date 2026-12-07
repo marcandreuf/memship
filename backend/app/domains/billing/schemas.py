@@ -43,6 +43,8 @@ def zero_vat_for_donation(data: object, kind_field: str) -> object:
 
 
 class ConceptCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(255)]
     code: str | None = Field(default=None, max_length=50)
     description: str | None = None
@@ -101,6 +103,8 @@ class ConceptResponse(BaseModel):
 
 
 class ReceiptCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     party_id: int
     concept_id: int | None = None
     registration_id: int | None = None
@@ -185,6 +189,8 @@ class CreditNoteCreate(BaseModel):
     is a storage detail of the document, not something a caller states. Omitting
     it credits everything not yet credited.
     """
+
+    model_config = {"extra": "forbid"}
 
     reason: Annotated[str, NonBlank(500)]
     amount: Decimal | None = Field(default=None, gt=0)
@@ -318,6 +324,8 @@ class EligibleReceiptResponse(ReceiptResponse):
 
 
 class MandateCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     party_id: int
     debtor_name: Annotated[str, NonBlank(255)]
     debtor_iban: str = Field(min_length=5, max_length=34)
@@ -381,6 +389,8 @@ class MandateResponse(BaseModel):
 
 
 class RemittanceCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     receipt_ids: list[int] = Field(min_length=1)
     due_date: date
     notes: str | None = None
@@ -449,6 +459,8 @@ class RemittanceDetailResponse(RemittanceResponse):
 
 
 class PaymentProviderCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     provider_type: Annotated[str, NonBlank(50)]
     display_name: Annotated[str, NonBlank(255)]
     status: str = Field(default="disabled", pattern=r"^(active|test|disabled)$")

@@ -22,6 +22,8 @@ def unique_methods(methods: list[str] | None) -> list[str] | None:
 
 
 class ActivityModalityCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(255)]
     description: str | None = Field(default=None, max_length=2000)
     max_participants: int | None = Field(default=None, ge=0)
@@ -60,6 +62,8 @@ class ActivityModalityResponse(BaseModel):
 
 
 class ActivityPriceCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(255)] = "General Price"
     description: str | None = Field(default=None, max_length=2000)
     amount: float = Field(ge=0)
@@ -148,6 +152,8 @@ class ActivityPriceResponse(BaseModel):
 
 
 class ActivityCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     name: Annotated[str, NonBlank(255)]
     description: str | None = Field(default=None, max_length=5000)
     short_description: str | None = Field(default=None, max_length=500)

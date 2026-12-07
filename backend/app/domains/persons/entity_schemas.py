@@ -25,6 +25,8 @@ class EntityResponse(BaseModel):
 
 
 class EntityCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+
     kind: Annotated[str, NonBlank(50)]
     name: Annotated[str, NonBlank(255)]
     legal_name: str | None = Field(default=None, max_length=255)
