@@ -123,6 +123,16 @@ class TestBuildOrderId:
 
         assert len(orders) > 1
 
+    def test_different_nonces_give_different_orders_for_the_same_receipt(self):
+        """The contract behind retrying a payment: a fresh nonce yields a fresh
+        order, and every order still resolves to its receipt (#650)."""
+        first = build_order_id(146, nonce=7973)
+        second = build_order_id(146, nonce=7974)
+
+        assert first != second
+        assert receipt_id_from_order(first) == 146
+        assert receipt_id_from_order(second) == 146
+
     def test_every_attempt_still_carries_the_receipt_id(self):
         for _ in range(50):
             assert receipt_id_from_order(build_order_id(4242)) == 4242
