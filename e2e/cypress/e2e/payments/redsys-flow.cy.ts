@@ -225,55 +225,67 @@ describe("Redsys — Happy Path @smoke", () => {
 
 
 describe("Redsys — Visibility gate @smoke", () => {
-  const API_URL = Cypress.env("API_URL") || "http://localhost:8003/api/v1";
+  // Stubbed rather than written, the way dashboard/spaces-card.cy.ts covers its
+  // off state. These tests used to disable the shared Redsys provider and flip
+  // its Bizum switch for real, restoring inline afterwards — a window every
+  // other worker could land in, a restore any failed assertion skipped, and
+  // `payment_providers` survives `seed --test --reset-club-data`, so a skipped
+  // restore poisoned the following runs too (#117). What is under test here is
+  // the frontend's gate on what /active-methods answers; the backend's
+  // derivation of that answer from the provider row is held by
+  // test_pay_to_confirm_methods.py.
+  const RECEIPT = {
+    id: 999100,
+    receipt_number: "REC-VIS-001",
+    description: "Redsys visibility stub receipt",
+    base_amount: 25.0,
+    vat_rate: 21,
+    vat_amount: 5.25,
+    total_amount: 30.25,
+    status: "emitted",
+    origin: "manual",
+    emission_date: "2026-04-15",
+    due_date: null,
+    payment_date: null,
+    payment_method: null,
+    return_date: null,
+    return_reason: null,
+    discount_amount: null,
+    discount_type: null,
+    is_batchable: false,
+    transaction_id: null,
+    billing_period_start: null,
+    billing_period_end: null,
+    notes: null,
+    is_active: true,
+    created_at: null,
+    updated_at: null,
+    party_id: 1,
+    concept_id: null,
+    registration_id: null,
+    remittance_id: null,
+    created_by: null,
+  };
 
-  it("hides Redsys buttons when no active Redsys provider is configured", () => {
-    // Ensure no active Redsys provider: disable if present.
-    cy.apiLogin("super@examplee6e3b1.com", "TestSuper1!");
-    cy.request({
-      method: "GET",
-      url: `${API_URL}/payment-providers/`,
-    }).then((listResp) => {
-      const redsys = listResp.body.items.find(
-        (p: { provider_type: string }) => p.provider_type === "redsys"
-      );
-      if (redsys && redsys.status !== "disabled") {
-        cy.request({
-          method: "POST",
-          url: `${API_URL}/payment-providers/${redsys.id}/toggle`,
-        });
-      }
-    });
-
+  function visitMyReceipts(activeMethods: object[]) {
+    cy.intercept("GET", "/api/payment-providers/active-methods", activeMethods).as("methods");
+    cy.intercept("GET", "/api/members/me/receipts*", {
+      statusCode: 200,
+      body: {
+        items: [RECEIPT],
+        meta: { page: 1, per_page: 20, total: 1, total_pages: 1 },
+      },
+    }).as("myReceipts");
     cy.loginAsMember();
     cy.visit("/en/my-receipts");
-    cy.get("body").then(($body) => {
-      if ($body.find("tr").length > 1) {
-        cy.get("tr")
-          .not(":first")
-          .first()
-          .within(() => {
-            cy.get('button[aria-label="Card (Redsys)"]').should("not.exist");
-            cy.get('button[aria-label="Pay with Bizum"]').should("not.exist");
-          });
-      }
-    });
+    cy.wait(["@methods", "@myReceipts"]);
+  }
 
-    // Re-enable for subsequent runs
-    cy.apiLogin("super@examplee6e3b1.com", "TestSuper1!");
-    cy.request({
-      method: "GET",
-      url: `${API_URL}/payment-providers/`,
-    }).then((listResp) => {
-      const redsys = listResp.body.items.find(
-        (p: { provider_type: string }) => p.provider_type === "redsys"
-      );
-      if (redsys && redsys.status === "disabled") {
-        cy.request({
-          method: "POST",
-          url: `${API_URL}/payment-providers/${redsys.id}/toggle`,
-        });
-      }
+  it("hides Redsys buttons when no active Redsys provider is configured", () => {
+    visitMyReceipts([]);
+    cy.contains("tr", RECEIPT.receipt_number).within(() => {
+      cy.get('button[aria-label="Card (Redsys)"]').should("not.exist");
+      cy.get('button[aria-label="Pay with Bizum"]').should("not.exist");
     });
   });
 
@@ -282,51 +294,10 @@ describe("Redsys — Visibility gate @smoke", () => {
     // card payments keep working and the button that would fail is simply not
     // drawn. Asserting both halves is the point — hiding Bizum by turning
     // Redsys off would "pass" a Bizum-only assertion and break card payments.
-    const base = {
-      merchant_code: "100000001",
-      terminal_id: "1",
-      secret_key: "sq7HjrUOBfKmC576ILgskD5srU870gJ7",
-      environment: "test",
-      currency_code: "978",
-    };
-
-    cy.apiLogin("super@examplee6e3b1.com", "TestSuper1!");
-    cy.request({
-      method: "GET",
-      url: `${API_URL}/payment-providers/`,
-    }).then((listResp) => {
-      const redsys = listResp.body.items.find(
-        (p: { provider_type: string }) => p.provider_type === "redsys"
-      );
-      expect(redsys, "a Redsys provider to switch Bizum off on").to.exist;
-
-      cy.request({
-        method: "PUT",
-        url: `${API_URL}/payment-providers/${redsys.id}`,
-        body: { status: "test", config: { ...base, enable_bizum: "false" } },
-      });
-
-      cy.loginAsMember();
-      cy.visit("/en/my-receipts");
-      cy.get("body").then(($body) => {
-        if ($body.find("tr").length > 1) {
-          cy.get("tr")
-            .not(":first")
-            .first()
-            .within(() => {
-              cy.get('button[aria-label="Card (Redsys)"]').should("exist");
-              cy.get('button[aria-label="Pay with Bizum"]').should("not.exist");
-            });
-        }
-      });
-
-      // Back on, so the specs above this one are not left depending on order.
-      cy.apiLogin("super@examplee6e3b1.com", "TestSuper1!");
-      cy.request({
-        method: "PUT",
-        url: `${API_URL}/payment-providers/${redsys.id}`,
-        body: { status: "test", config: { ...base, enable_bizum: "true" } },
-      });
+    visitMyReceipts([{ provider_type: "redsys", status: "test", methods: ["card"] }]);
+    cy.contains("tr", RECEIPT.receipt_number).within(() => {
+      cy.get('button[aria-label="Card (Redsys)"]').should("exist");
+      cy.get('button[aria-label="Pay with Bizum"]').should("not.exist");
     });
   });
 });
