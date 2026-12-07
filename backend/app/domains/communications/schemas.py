@@ -1,6 +1,7 @@
 """Pydantic schemas for announcements and notifications."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -19,8 +20,8 @@ def validate_target(target_type: str, target_id: int | None) -> None:
 
 
 class AnnouncementCreate(BaseModel):
-    subject: NonBlank(200)
-    body: NonBlankText()
+    subject: Annotated[str, NonBlank(200)]
+    body: Annotated[str, NonBlankText()]
     target_type: str = Field(..., pattern=TARGET_PATTERN)
     target_id: int | None = None
 
@@ -35,8 +36,8 @@ class AnnouncementUpdate(BaseModel):
 
     # All optional — a partial edit of a draft. The merged target is validated
     # in the service (a partial body can't be cross-checked here).
-    subject: NonBlank(200) | None = None
-    body: NonBlankText() | None = None
+    subject: Annotated[str, NonBlank(200)] | None = None
+    body: Annotated[str, NonBlankText()] | None = None
     target_type: str | None = Field(None, pattern=TARGET_PATTERN)
     target_id: int | None = None
 

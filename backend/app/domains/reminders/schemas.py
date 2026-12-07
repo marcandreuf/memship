@@ -1,6 +1,7 @@
 """Reminders schemas — admin notes & dated reminders."""
 
 from datetime import date, datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -8,7 +9,7 @@ from app.core.schema_types import NonBlankText, refuse_null
 
 
 class ReminderCreate(BaseModel):
-    content: NonBlankText(2000)
+    content: Annotated[str, NonBlankText(2000)]
     # Omit or null → a plain note; a date → a dated reminder.
     due_date: date | None = None
 
@@ -16,7 +17,7 @@ class ReminderCreate(BaseModel):
 class ReminderUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    content: NonBlankText(2000) | None = None
+    content: Annotated[str, NonBlankText(2000)] | None = None
     due_date: date | None = None
     is_done: bool | None = None
 

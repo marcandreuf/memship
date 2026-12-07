@@ -6,8 +6,11 @@ would have left the other two writing un-normalised addresses to the same
 columns.
 """
 
+from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Annotated, Any
 
+from annotated_types import GroupedMetadata
 from pydantic import AfterValidator, BeforeValidator, StringConstraints
 
 
@@ -58,14 +61,20 @@ Email = Annotated[
 ]
 
 
-def NonBlank(max_length: int):
+# NonBlank and NonBlankText are Annotated *metadata*, not types: a field is
+# declared as ``Annotated[str, NonBlank(255)]``. The earlier shape — a function
+# returning the whole Annotated type, used as ``name: NonBlank(255)`` — worked
+# at runtime but is a call expression where mypy requires a type, so every such
+# field was an error the checker could not see past (#525).
+
+
+def NonBlank(max_length: int) -> StringConstraints:
     """A required text field: surrounding whitespace is stripped before the
     length check, so a value made only of spaces is refused like an empty one
     instead of being stored and rendered as a blank name (#285)."""
-    return Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length),
-    ]
+    return StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=max_length
+    )
 
 
 def _require_content(value: str) -> str:
@@ -74,15 +83,21 @@ def _require_content(value: str) -> str:
     return value
 
 
-def NonBlankText(max_length: int | None = None):
+@dataclass(frozen=True)
+class NonBlankText(GroupedMetadata):
     """Required free text — a consent, an announcement body — that must say
     something but is stored as typed: leading indentation and trailing line
-    breaks can be part of the text, so unlike ``NonBlank`` nothing is stripped."""
-    return Annotated[
-        str,
-        StringConstraints(min_length=1, max_length=max_length),
-        AfterValidator(_require_content),
-    ]
+    breaks can be part of the text, so unlike ``NonBlank`` nothing is stripped.
+
+    ``GroupedMetadata`` because it contributes two metadata items: the length
+    constraint stays declarative so it reaches the OpenAPI schema, and the
+    blank check runs after it as a validator."""
+
+    max_length: int | None = None
+
+    def __iter__(self) -> Iterator[object]:
+        yield StringConstraints(min_length=1, max_length=self.max_length)
+        yield AfterValidator(_require_content)
 
 
 def refuse_null(value: Any) -> Any:

@@ -51,6 +51,7 @@ dev = [
     # uvicorn release is free to drop.
     "PyYAML>=6.0",
     "ruff>=0.14",
+    "mypy>=2.4",
 ]
 
 [build-system]
@@ -78,6 +79,55 @@ src = ["app"]
 
 [tool.ruff.lint]
 select = ["F"]
+
+# The other half of the backend gate (#525); ruff above was the first (#356).
+# Scope is `app/` only, the same decision for the same reason.
+#
+# `no_site_packages` is the load-bearing line. With the dependency closure
+# visible, mypy 2.4 reports 819 findings in 87 files, overwhelmingly
+# `Column[str]`-vs-`str` on the pre-`Mapped` SQLAlchemy models — the same
+# mostly-noise shape that kept ruff's default rule set out. Without it every
+# third-party import is `Any` and mypy checks the application's own
+# annotations, which is the error class the gate exists for and the basis on
+# which #525, #526 and #357 counted the backlog. It also means the schema
+# field pattern #525 rewrote stays expressible to both tools: a regression to
+# `name: NonBlank(255)` fails here as `valid-type`.
+[tool.mypy]
+files = ["app"]
+ignore_missing_imports = true
+no_site_packages = true
+
+# The real backlog, excluded module by module so the gate is green from day
+# one without blinding the checker anywhere else. Remove each module as its
+# findings are fixed.
+#
+# The six payment-adapter signature mismatches: the base class declares
+# signatures no adapter implements (#357).
+[[tool.mypy.overrides]]
+module = [
+    "app.domains.billing.providers.redsys_provider",
+    "app.domains.billing.providers.stripe_provider",
+]
+ignore_errors = true
+
+# The findings catalogued in #526, plus later code repeating the same shapes
+# (None reaching a non-optional parameter, mostly); the growth is recorded on
+# that issue.
+[[tool.mypy.overrides]]
+module = [
+    "app.api.v1.endpoints.remittances",
+    "app.cli.preflight",
+    "app.cli.seed",
+    "app.core.email",
+    "app.core.email_branding",
+    "app.domains.auth.accounts",
+    "app.domains.billing.service",
+    "app.domains.bookings.billing",
+    "app.domains.bookings.service",
+    "app.domains.organizations.models",
+    "app.tasks.email_tasks",
+]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

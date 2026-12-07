@@ -1,7 +1,7 @@
 """Simple Bookings schemas."""
 
 from datetime import date, datetime, time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -20,7 +20,7 @@ from app.domains.activities.schemas import (
 
 
 class SpaceCreate(BaseModel):
-    name: NonBlank(200)
+    name: Annotated[str, NonBlank(200)]
     space_type: str | None = Field(default=None, max_length=50)
     description: str | None = None
     # Price per booking, before VAT. None or 0 means the space is free and no
@@ -55,7 +55,7 @@ class SpaceCreate(BaseModel):
 class SpaceUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(200) | None = None
+    name: Annotated[str, NonBlank(200)] | None = None
     space_type: str | None = Field(default=None, max_length=50)
     description: str | None = None
     price: float | None = Field(default=None, ge=0)

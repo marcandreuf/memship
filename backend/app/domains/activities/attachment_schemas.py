@@ -1,6 +1,7 @@
 """Activity attachment type and registration attachment schemas."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -10,7 +11,7 @@ from app.core.schema_types import NonBlank, refuse_null
 # --- ActivityAttachmentType ---
 
 class ActivityAttachmentTypeCreate(BaseModel):
-    name: NonBlank(255)
+    name: Annotated[str, NonBlank(255)]
     description: str | None = Field(default=None, max_length=2000)
     allowed_extensions: list[str] = []
     max_file_size_mb: int = Field(default=5, ge=1, le=50)
@@ -21,7 +22,7 @@ class ActivityAttachmentTypeCreate(BaseModel):
 class ActivityAttachmentTypeUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     description: str | None = Field(default=None, max_length=2000)
     allowed_extensions: list[str] | None = None
     max_file_size_mb: int | None = Field(default=None, ge=1, le=50)

@@ -1,6 +1,7 @@
 """Custom profile field schemas."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -17,8 +18,8 @@ SUPPORTED_LOCALES = {"es", "ca", "en"}
 
 
 class CustomFieldOption(BaseModel):
-    value: NonBlank(100)
-    label: NonBlank(100)
+    value: Annotated[str, NonBlank(100)]
+    label: Annotated[str, NonBlank(100)]
 
 
 def _check_options(field_type: str | None, options: list[CustomFieldOption] | None):
@@ -44,7 +45,7 @@ class CustomFieldDefinitionCreate(BaseModel):
     # Immutable after creation — it is the API key values are addressed by.
     key: str = Field(min_length=1, max_length=50, pattern=r"^[a-z][a-z0-9_]*$")
     field_type: CustomFieldType
-    label: NonBlank(100)
+    label: Annotated[str, NonBlank(100)]
     labels: dict[str, str] = Field(default_factory=dict)
     help_text: str | None = Field(default=None, max_length=255)
     options: list[CustomFieldOption] | None = None
@@ -66,7 +67,7 @@ class CustomFieldDefinitionUpdate(BaseModel):
 
     model_config = {"extra": "forbid"}
 
-    label: NonBlank(100) | None = None
+    label: Annotated[str, NonBlank(100)] | None = None
     labels: dict[str, str] | None = None
     help_text: str | None = Field(default=None, max_length=255)
     options: list[CustomFieldOption] | None = None

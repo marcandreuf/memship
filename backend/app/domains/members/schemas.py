@@ -1,7 +1,7 @@
 """Member and MembershipType schemas."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
 
@@ -18,7 +18,7 @@ def check_age_range(min_age: int | None, max_age: int | None) -> None:
 
 
 class MembershipTypeCreate(BaseModel):
-    name: NonBlank(255)
+    name: Annotated[str, NonBlank(255)]
     slug: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
     description: str | None = Field(default=None, max_length=2000)
     group_id: int | None = None
@@ -40,7 +40,7 @@ class MembershipTypeCreate(BaseModel):
 class MembershipTypeUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     description: str | None = Field(default=None, max_length=2000)
     group_id: int | None = None
     base_price: float | None = Field(default=None, ge=0)
@@ -78,8 +78,8 @@ class MembershipTypeResponse(BaseModel):
 # --- Member ---
 
 class MemberCreate(BaseModel):
-    first_name: NonBlank(100)
-    last_name: NonBlank(100)
+    first_name: Annotated[str, NonBlank(100)]
+    last_name: Annotated[str, NonBlank(100)]
     email: Email | None = None
     date_of_birth: date | None = None
     gender: str | None = Field(default=None, max_length=20)
@@ -139,8 +139,8 @@ class MemberSelfUpdate(BaseModel):
 
     model_config = {"extra": "forbid"}
 
-    first_name: NonBlank(100) | None = None
-    last_name: NonBlank(100) | None = None
+    first_name: Annotated[str, NonBlank(100)] | None = None
+    last_name: Annotated[str, NonBlank(100)] | None = None
     email: Email | None = None
     date_of_birth: date | None = None
     gender: str | None = Field(default=None, max_length=20)
@@ -278,7 +278,7 @@ class MemberApprovalResponse(BaseModel):
 # --- Group ---
 
 class GroupCreate(BaseModel):
-    name: NonBlank(255)
+    name: Annotated[str, NonBlank(255)]
     slug: str = Field(min_length=1, max_length=100, pattern=r"^[a-z0-9-]+$")
     description: str | None = Field(default=None, max_length=2000)
     is_billable: bool = True
@@ -289,7 +289,7 @@ class GroupCreate(BaseModel):
 class GroupUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(255) | None = None
+    name: Annotated[str, NonBlank(255)] | None = None
     description: str | None = Field(default=None, max_length=2000)
     is_billable: bool | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")

@@ -1,7 +1,7 @@
 """Auth request/response schemas."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -14,8 +14,8 @@ class LoginRequest(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    first_name: NonBlank(100)
-    last_name: NonBlank(100)
+    first_name: Annotated[str, NonBlank(100)]
+    last_name: Annotated[str, NonBlank(100)]
     email: Email
     password: str = Field(min_length=8, max_length=128)
 
@@ -141,7 +141,7 @@ class RoleRead(BaseModel):
 
 
 class RoleCreate(BaseModel):
-    name: NonBlank(100)
+    name: Annotated[str, NonBlank(100)]
     description: str | None = None
     permission_keys: list[str] = []
 
@@ -149,7 +149,7 @@ class RoleCreate(BaseModel):
 class RoleUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
-    name: NonBlank(100) | None = None
+    name: Annotated[str, NonBlank(100)] | None = None
     description: str | None = None
     permission_keys: list[str] | None = None
 
@@ -178,7 +178,7 @@ class UserLockUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
     is_locked: bool
-    locked_reason: NonBlank(500) | None = None
+    locked_reason: Annotated[str, NonBlank(500)] | None = None
 
     @model_validator(mode="after")
     def _reason_belongs_with_the_lock(self):
@@ -273,6 +273,6 @@ class InvitationPreview(BaseModel):
 
 
 class InvitationAccept(BaseModel):
-    first_name: NonBlank(100)
-    last_name: NonBlank(100)
+    first_name: Annotated[str, NonBlank(100)]
+    last_name: Annotated[str, NonBlank(100)]
     password: str = Field(min_length=8, max_length=128)
