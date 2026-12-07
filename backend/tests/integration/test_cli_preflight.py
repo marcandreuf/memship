@@ -14,9 +14,11 @@ exit code is what `upgrade.sh` branches on, so asserting it in-process would
 test something the operator never runs.
 """
 
+import ast
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -223,6 +225,70 @@ class TestItSurvivesTheSchemaMovingUnderIt:
         assert "nothing pending" in _preflight().stdout
 
 
+# v2.19.0's head: the state a real instance upgrades to 3.0.0 from.
+V2_19_HEAD = "d6f0e949ffef"
+
+VERSIONS_DIR = Path(__file__).resolve().parents[2] / "alembic" / "versions"
+
+
+def _revision_graph() -> dict[str, tuple[str, ...]]:
+    """``revision -> parents``, read from the migration files' own
+    ``revision`` / ``down_revision`` assignments rather than asked of the
+    preflight module or of alembic, so the expected count shares nothing with
+    the walker under test."""
+    graph: dict[str, tuple[str, ...]] = {}
+    for path in VERSIONS_DIR.glob("*.py"):
+        fields: dict[str, object] = {}
+        for node in ast.parse(path.read_text()).body:
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                names = [node.target.id]
+            elif isinstance(node, ast.Assign):
+                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            else:
+                continue
+            for name in names:
+                if name in ("revision", "down_revision") and node.value is not None:
+                    fields[name] = ast.literal_eval(node.value)
+        down = fields.get("down_revision")
+        if isinstance(down, (tuple, list)):
+            parents = tuple(down)
+        else:
+            parents = (down,) if down else ()
+        graph[fields["revision"]] = parents
+    return graph
+
+
+def _ancestors(graph: dict[str, tuple[str, ...]], revision: str) -> set[str]:
+    seen: set[str] = set()
+    stack = [revision]
+    while stack:
+        current = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        stack.extend(graph[current])
+    return seen
+
+
+def _migrations_after(lower: str) -> int:
+    """How many revisions an upgrade from ``lower`` to head applies.
+
+    A set difference between the two ancestries rather than a linear walk,
+    because the tree holds a merge revision carrying two parents and following
+    only one of them would drop a whole leg of the graph.
+    """
+    graph = _revision_graph()
+    claimed = {parent for parents in graph.values() for parent in parents}
+    heads = [revision for revision in graph if revision not in claimed]
+    assert len(heads) == 1, f"one head expected, the files define {heads}"
+    pending = _ancestors(graph, heads[0]) - _ancestors(graph, lower)
+    # A derived count equal to the whole history would quietly pass on the
+    # original bug, where the gate reported the repository instead of the
+    # upgrade.
+    assert 0 < len(pending) < len(graph)
+    return len(pending)
+
+
 @pytest.fixture
 def db_at_2_19():
     """v2.19.0's head: the state a real instance upgrades to 3.0.0 from."""
@@ -234,7 +300,7 @@ def db_at_2_19():
     except sa.exc.OperationalError as exc:
         pytest.skip(f"no database server for the preflight test: {exc}")
 
-    _migrate_to("d6f0e949ffef")
+    _migrate_to(V2_19_HEAD)
     engine = sa.create_engine(_scratch_url())
     try:
         yield engine
@@ -253,13 +319,17 @@ class TestItReportsWhatThisUpgradeActuallyExamined:
     """
 
     def test_it_counts_the_pending_migrations_not_the_whole_history(self, db_at_2_19):
-        """The number grows with every migration added after `db_at_2_19`, so
-        **bump it when you add one** — that is the cost of asserting the real
-        count rather than deriving it from the same code under test, and the
-        derived version would pass whatever the gate reported."""
+        """The expected number is derived by walking the revision files on
+        disk (`_migrations_after`), never by asking the preflight code: an
+        expectation taken from the code under test would pass whatever the
+        gate reported, and the gate once reported the whole history as this
+        upgrade's work. A literal used to pin the same property, at the cost
+        of a hand edit on every new migration (#655)."""
+        expected = _migrations_after(V2_19_HEAD)
+
         out = _preflight().stdout
 
-        assert "26 migrations pending" in out
+        assert f"{expected} migrations pending" in out
 
     def test_it_says_plainly_that_none_declares_a_precondition(self, db_at_2_19):
         """The silence is the finding. A gate that examined nothing must not
