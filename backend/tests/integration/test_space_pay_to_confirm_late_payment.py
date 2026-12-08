@@ -8,6 +8,9 @@ left without a seat is not told "payment received, nothing more to do".
 from datetime import date, timedelta
 from unittest.mock import patch
 
+import pytest
+from sqlalchemy.exc import NoResultFound
+
 from app.domains.billing.seats import expire_unpaid_seats, record_late_payment
 from app.domains.bookings import service
 from tests.integration.test_bookings_service import _member, _org
@@ -90,6 +93,21 @@ class TestWithoutOne:
         assert booking.status == "cancelled"
         assert booking.refund_status == "due"
         assert again.status == "pending"
+
+
+class TestTheBookingLink:
+    def test_settling_demands_the_booking_the_receipt_names(self, db):
+        """Destroying a booking clears ``booking_id`` (the FK is SET NULL), so a
+        receipt that still carries the link has its booking; a cleared link must
+        fail loudly rather than settle a seat that no longer exists."""
+        _, booking, receipt = _released(db)
+        db.delete(booking)
+        db.flush()
+        db.expire(receipt)
+        assert receipt.booking_id is None
+
+        with pytest.raises(NoResultFound):
+            service.settle_late_booking_payment(db, receipt)
 
 
 class TestThroughTheGateway:
