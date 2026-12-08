@@ -320,7 +320,9 @@ def _refuse_unpayable_space(db: Session, space: Space) -> None:
     try:
         refuse_paid_space_without_notices(db)
     except SeatError as exc:
-        raise SpacePaymentNeedsEmails(exc.detail["templates"]) from exc
+        # The guard raises with a code, so ``detail`` is its dict shape.
+        detail = exc.detail if isinstance(exc.detail, dict) else {}
+        raise SpacePaymentNeedsEmails(detail.get("templates", [])) from exc
 
 
 # --- Spaces ---------------------------------------------------------------
@@ -750,7 +752,7 @@ def delete_slot(
     affected = _affected_active_bookings(db, [slot.id])
     if affected and not force:
         raise HasActiveBookings(len({b.party_id for b in affected}))
-    space = get_space(db, slot.space_id)
+    space = slot.space
     for b in affected:
         void_booking_receipts(db, b)
         notifier.send_admin_cancellation(
@@ -968,7 +970,9 @@ def create_booking(
 
     eligibility = check_space_eligibility(space, member)
     if not eligibility.eligible:
-        raise NotEligible(eligibility.reason, eligibility.message)
+        # An ineligible answer always names its reason, and every reason
+        # carries its message; the fallbacks are for the type, not a real path.
+        raise NotEligible(eligibility.reason or "", eligibility.message or "")
 
     tz = org_timezone(db)
     now_local = datetime.now(tz)
@@ -1075,7 +1079,7 @@ def _self_cancel_policy(
         if booking.payment_due_at is not None and now_local >= booking.payment_due_at:
             return "Past the payment deadline", False
         return None, False
-    space = get_space(db, slot.space_id)
+    space = slot.space
     if now_local >= _self_cancel_deadline(slot, tz, _deadline_minutes(db, space)):
         if space.late_cancellation_mode == "allow_no_refund":
             return None, True
@@ -1740,7 +1744,10 @@ def settle_late_booking_payment(db: Session, receipt):
     """
     from app.domains.billing.seats import LateSeat
 
-    booking = get_booking(db, receipt.booking_id)
+    # ``one()``, as the registrations counterpart does: the FK clears
+    # ``booking_id`` when a booking is destroyed, so a receipt that still
+    # carries the link has its booking, and a missing one fails loudly.
+    booking = db.query(Booking).filter(Booking.id == receipt.booking_id).one()
     slot = (
         db.query(SpaceSlot)
         .filter(SpaceSlot.id == booking.space_slot_id)

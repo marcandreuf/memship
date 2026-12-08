@@ -123,7 +123,6 @@ module = [
     "app.domains.auth.accounts",
     "app.domains.billing.service",
     "app.domains.bookings.billing",
-    "app.domains.bookings.service",
     "app.domains.organizations.models",
     "app.tasks.email_tasks",
 ]
