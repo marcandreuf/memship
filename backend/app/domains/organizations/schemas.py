@@ -14,7 +14,7 @@ from app.core.sepa_identifiers import (
 )
 from app.domains.billing.rules import validate_billing_rules
 from app.domains.bookings.rules import validate_booking_rules
-from app.domains.organizations.feature_keys import FEATURE_KEYS
+from app.domains.organizations.feature_keys import FEATURE_KEYS, validate_gate_rules
 from app.domains.shared.feature_rules import validate_known_keys
 
 
@@ -137,6 +137,7 @@ class OrganizationSettingsUpdate(BaseModel):
         if v is None:
             return v
         validate_known_keys(v, FEATURE_KEYS)
+        validate_gate_rules(v)
         validate_booking_rules(v)
         return validate_billing_rules(v)
 

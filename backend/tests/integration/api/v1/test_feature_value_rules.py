@@ -49,12 +49,14 @@ from app.domains.billing.rules import (
 )
 from app.domains.billing.rules import FEATURE_KEYS as BILLING_FEATURE_KEYS
 from app.domains.billing.seats import SEAT_PAYMENT_TEMPLATES
+from app.domains.bookings.rules import BOOL_KEYS as BOOKING_BOOL_KEYS
 from app.domains.bookings.rules import FEATURE_KEYS as BOOKING_FEATURE_KEYS
 from app.cli.demo_data import DEMO_FEATURES
 from app.domains.members.models import Member, MembershipType
 from app.domains.organizations.feature_keys import (
     ACTION_GATE_KEYS,
     FEATURE_KEYS,
+    GATE_BOOL_KEYS,
     MODULE_GATE_KEYS,
     OFFERED_VALUE_KEYS,
     POLICY_KEYS,
@@ -367,6 +369,13 @@ class TestSaveOnlyIntegersAreRangeCheckedOnSave:
         assert reader(db) == 5
 
 
+#: Every flag the product reads as a boolean: the two domains' own sets plus
+#: the gate and policy keys, which had no type check of any kind until the
+#: gates grew `validate_gate_rules` — `{"bookings": "false"}` saved with a 200
+#: and the module read as on.
+ALL_BOOL_KEYS = BOOL_KEYS | BOOKING_BOOL_KEYS | GATE_BOOL_KEYS
+
+
 class TestBooleanFlagsAreTypeCheckedOnSave:
     """A non-boolean in a flag read as one.
 
@@ -380,7 +389,7 @@ class TestBooleanFlagsAreTypeCheckedOnSave:
     running instance rather than preserve it.
     """
 
-    @pytest.mark.parametrize("key", sorted(BOOL_KEYS | {"booking_waitlist_enabled", "booking_auto_cancel_enabled"}))
+    @pytest.mark.parametrize("key", sorted(ALL_BOOL_KEYS))
     @pytest.mark.parametrize(
         "value,case",
         [("false", "the-string-false"), (0, "int-zero"), (None, "null")],
@@ -396,7 +405,7 @@ class TestBooleanFlagsAreTypeCheckedOnSave:
             f"{bool(value)}, so the flag would read as that whatever was meant"
         )
 
-    @pytest.mark.parametrize("key", sorted(BOOL_KEYS | {"booking_waitlist_enabled", "booking_auto_cancel_enabled"}))
+    @pytest.mark.parametrize("key", sorted(ALL_BOOL_KEYS))
     @pytest.mark.parametrize("value", [True, False])
     def test_settings_put_accepts_a_real_boolean(self, client, db, key, value):
         _org(db, {})

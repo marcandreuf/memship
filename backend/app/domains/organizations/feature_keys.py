@@ -25,6 +25,7 @@ trap for anyone grepping ``features.get(`` across the backend.
 
 from app.domains.billing.rules import FEATURE_KEYS as BILLING_FEATURE_KEYS
 from app.domains.bookings.rules import FEATURE_KEYS as BOOKING_FEATURE_KEYS
+from app.domains.shared.feature_rules import validate_bool_keys
 
 #: Whether a module exists on this instance at all. Enforced in the endpoint
 #: and answering 404, so an absent feature does not disclose that it exists
@@ -52,6 +53,13 @@ OFFERED_VALUE_KEYS = frozenset({"gender_options"})
 #: landing ``pending``.
 POLICY_KEYS = frozenset({"registration_requires_approval"})
 
+#: Every gate and policy key is read by truthiness, so a stored non-boolean
+#: cannot raise — it reads as the wrong answer: ``bool("false")`` is ``True``,
+#: and a module an admin meant to switch off stays on. The domains with a
+#: ``rules.py`` type-check their own booleans on save; these had nothing doing
+#: the same, because this module only declared the names.
+GATE_BOOL_KEYS = MODULE_GATE_KEYS | ACTION_GATE_KEYS | POLICY_KEYS
+
 FEATURE_KEYS = (
     MODULE_GATE_KEYS
     | ACTION_GATE_KEYS
@@ -60,3 +68,12 @@ FEATURE_KEYS = (
     | BILLING_FEATURE_KEYS
     | BOOKING_FEATURE_KEYS
 )
+
+
+def validate_gate_rules(features: dict) -> dict:
+    """Refuse a non-boolean in a gate or policy flag.
+
+    Save-side only, like every boolean check: a read-side fallback would
+    reinterpret a value already stored. See ``validate_bool_keys``.
+    """
+    return validate_bool_keys(features, GATE_BOOL_KEYS)

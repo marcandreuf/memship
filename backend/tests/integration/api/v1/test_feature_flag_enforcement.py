@@ -5,13 +5,16 @@ switched off, does the API *refuse*, or does only the interface stop offering it
 The frontend hides nav entries and tabs on these flags, and an interface that
 merely hides is bypassed by typing the URL.
 
-This file is the inventory of what the server enforces. Six flags refuse
-something, in three different shapes, and a seventh changes behaviour without
+This file is the inventory of what the server enforces. Seven flags refuse
+something, in three different shapes, and the rest change behaviour without
 refusing anything at all. "Enforced server-side" therefore has no single meaning
 across the set, which is why the shape is named per class rather than assumed.
 
 **Module gates** hide a whole module that should not exist on this instance:
-`bookings`, `communications`, `custom_profile_fields`, `member_card`. They refuse with **404** rather than 403, so an off feature is
+`bookings`, `communications`, `custom_profile_fields`, `member_card`, and —
+member-facing, so probed with a member's own session rather than the
+parametrized pair's super admin — `member_donations_enabled`. They refuse with
+**404** rather than 403, so an off feature is
 absent rather than forbidden and the flag does not leak the existence of what it
 disables. Every route behind them carries its guard; each test below asserts the
 refusal for one route of the router, so a new route added without the guard is
@@ -30,7 +33,7 @@ the registration link.
 `gender_options`. The org stores the options, the forms render a select from
 them, and the API refuses anything outside it.
 
-`registration_requires_approval` is the seventh and belongs to none of these. It
+`registration_requires_approval` belongs to none of these. It
 refuses nothing in either position: off means a self-registration is approved
 inline instead of landing `pending`. Its assertions are behavioural and live in
 `test_registration_flow.py` beside the rest of that flow —
@@ -38,6 +41,28 @@ inline instead of landing `pending`. Its assertions are behavioural and live in
 `test_register_activates_immediately_when_approval_not_required`. Named here
 because a reader counting enforced flags from this file would otherwise miss that
 it exists and conclude the flag is unenforced rather than non-gating.
+
+The remaining booleans gate no request at all, so no refusal pair is possible
+for them; their off/on assertions are behavioural, each beside the feature it
+switches. Three gate a scheduled run — off means the nightly task is a no-op:
+`payment_reminders_enabled`
+(`test_payment_reminders.py::TestRunScheduled::test_disabled_noop`),
+`recurring_billing_enabled`
+(`test_billing_runs.py::TestScheduledBilling::test_disabled_returns_empty`),
+`membership_lapse_enabled`
+(`test_membership_lapse.py::TestReversion::test_does_nothing_while_reversion_is_switched_off`).
+`activity_auto_cancel_enabled` and `booking_auto_cancel_enabled` are the club
+defaults for pay-to-confirm, exercised in `test_pay_to_confirm_registration.py`
+and the `test_space_pay_to_confirm_*.py` files; `booking_waitlist_enabled` is
+policy inside a module the `bookings` gate already guards, exercised in
+`test_bookings_service.py` and `test_space_pay_to_confirm_capacity.py`. (The
+per-activity `waiting_list` key lives on `activities.features`, a different
+column on a different table, and is outside this inventory.)
+
+The configuration values beside the booleans — the integer rules and the
+notification address — are a different enforcement shape entirely:
+range-checked on save, an invalid stored value falling back to its default on
+read. That shape and its exceptions live in `test_feature_value_rules.py`.
 """
 
 import pytest
@@ -221,6 +246,76 @@ class TestPublicRegistrationIsAnActionGate:
         assert response.status_code != 403, (
             "register answered 403 with `public_registration` on, so the refusal "
             "test above cannot distinguish the gate from a route that never works"
+        )
+
+
+def _member_user(db, email) -> User:
+    """A signed-in member, for the member-facing route the super admin cannot probe."""
+    person = Person(first_name="Flag", last_name="Donor", email=email)
+    db.add(person)
+    db.flush()
+    user = User(
+        party_id=person.party_id,
+        email=email,
+        password_hash=hash_password("password123"),
+        role="member",
+    )
+    db.add(user)
+    db.flush()
+    mtype = db.query(MembershipType).first()
+    if mtype is None:
+        mtype = MembershipType(name="Flag Tier", slug="flag-tier", is_active=True)
+        db.add(mtype)
+        db.flush()
+    member = Member(
+        party_id=person.party_id,
+        membership_type_id=mtype.id,
+        status="active",
+        is_active=True,
+    )
+    db.add(member)
+    db.flush()
+    return user
+
+
+class TestMemberDonationsIsAModuleGate:
+    """`member_donations_enabled` is the fifth 404 gate, and it is member-facing.
+
+    It is not in `SURFACE_FLAGS` because the probe differs: both donation routes
+    live under `/members/me/`, so they need a member's own session. The super
+    admin the parametrized pair signs in with has no member record, and the
+    member check answers 403 for that reason, so the reachable half could not
+    tell the gate from the missing record.
+
+    `test_member_donations.py` covers the gate from the feature's side; the pair
+    here exists because this file is the enforcement inventory, exactly as with
+    `public_registration` above.
+    """
+
+    def test_options_404_while_the_flag_is_off(self, client, db):
+        _org(db, {})  # absent reads as off, like every module gate
+        user = _member_user(db, email=f"donations-off{SUFFIX}")
+        client.cookies.update(_auth_cookie(user))
+
+        response = client.get("/api/v1/members/me/donations/options")
+
+        assert response.status_code == 404, (
+            f"donation options answered {response.status_code} with "
+            f"`member_donations_enabled` off — a member reached a disabled "
+            f"feature, so the flag only hides the portal page"
+        )
+
+    def test_options_are_reachable_while_the_flag_is_on(self, client, db):
+        _org(db, {"member_donations_enabled": True})
+        user = _member_user(db, email=f"donations-on{SUFFIX}")
+        client.cookies.update(_auth_cookie(user))
+
+        response = client.get("/api/v1/members/me/donations/options")
+
+        assert response.status_code != 404, (
+            "donation options 404 with `member_donations_enabled` on, so the "
+            "refusal test above cannot distinguish the gate from a route that "
+            "never works"
         )
 
 
