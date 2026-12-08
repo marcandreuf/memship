@@ -311,6 +311,34 @@ def db_at_2_19():
         admin.dispose()
 
 
+# The account-switch collapse: the newest revision declaring a check
+# (memship-context#80), so the range pending after it is the one where the
+# gate still examines nothing.
+AT_THE_COLLAPSE = "d4b7c1e95a62"
+
+
+@pytest.fixture
+def db_at_collapse():
+    """A database where `d4b7c1e95a62` is already applied."""
+    admin = sa.create_engine(_server_url(), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{SCRATCH}" WITH (FORCE)'))
+            conn.execute(sa.text(f'CREATE DATABASE "{SCRATCH}"'))
+    except sa.exc.OperationalError as exc:
+        pytest.skip(f"no database server for the preflight test: {exc}")
+
+    _migrate_to(AT_THE_COLLAPSE)
+    engine = sa.create_engine(_scratch_url())
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        with admin.connect() as conn:
+            conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{SCRATCH}" WITH (FORCE)'))
+        admin.dispose()
+
+
 class TestItReportsWhatThisUpgradeActuallyExamined:
     """The 3.0.0 upgrade's gate reported "2 run, nothing blocking" while both
     revisions it named were already applied and none of the eight being applied
@@ -331,9 +359,19 @@ class TestItReportsWhatThisUpgradeActuallyExamined:
 
         assert f"{expected} migrations pending" in out
 
-    def test_it_says_plainly_that_none_declares_a_precondition(self, db_at_2_19):
+    def test_it_says_how_many_pending_migrations_declared_a_check(self, db_at_2_19):
+        """Since memship-context#80 gave `d4b7c1e95a62` a check, the 2.19.0
+        range is no longer silent: the gate must say one pending migration
+        declared something, not read as if nothing was examined."""
+        out = _preflight().stdout
+
+        assert "1 declared a check, nothing blocking" in out
+
+    def test_it_says_plainly_that_none_declares_a_precondition(self, db_at_collapse):
         """The silence is the finding. A gate that examined nothing must not
-        read like one that examined something."""
+        read like one that examined something. Asserted at `d4b7c1e95a62`
+        rather than at 2.19.0 because memship-context#80 gave that revision a
+        check, so the last silent range starts where it is already applied."""
         out = _preflight().stdout
 
         assert "none of which declares a data precondition" in out
@@ -397,3 +435,122 @@ class TestABrokenCheckDoesNotTakeTheOthersWithIt:
         err = capsys.readouterr().err
         assert "broken could not run" in err
         assert "1 check(s) ran and found nothing blocking" in err
+
+
+# The revision immediately before the account-switch collapse, where both
+# switches still exist and can contradict each other.
+BEFORE_THE_COLLAPSE = "9eb3195512c9"
+
+
+@pytest.fixture
+def pre_collapse_db():
+    """A database one revision short of `d4b7c1e95a62`. Once the collapse has
+    run, `is_active` is gone and the contradiction cannot be written."""
+    admin = sa.create_engine(_server_url(), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{SCRATCH}" WITH (FORCE)'))
+            conn.execute(sa.text(f'CREATE DATABASE "{SCRATCH}"'))
+    except sa.exc.OperationalError as exc:
+        pytest.skip(f"no database server for the preflight test: {exc}")
+
+    _migrate_to(BEFORE_THE_COLLAPSE)
+    engine = sa.create_engine(_scratch_url())
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        with admin.connect() as conn:
+            conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{SCRATCH}" WITH (FORCE)'))
+        admin.dispose()
+
+
+def _add_switch_user(engine, email, *, is_active, is_locked=None, locked_reason=None):
+    """A login at the pre-collapse schema, where users hang off a party."""
+    with engine.begin() as conn:
+        party_id = conn.execute(
+            sa.text(
+                "INSERT INTO party (kind, display_name, email) "
+                "VALUES ('person', :e, :e) RETURNING id"
+            ),
+            {"e": email},
+        ).scalar_one()
+        conn.execute(
+            sa.text(
+                "INSERT INTO users (party_id, email, password_hash, is_active, "
+                "                   is_locked, locked_reason) "
+                "VALUES (:p, :e, 'x', :a, :l, :r)"
+            ),
+            {
+                "p": party_id,
+                "e": email,
+                "a": is_active,
+                "l": is_locked,
+                "r": locked_reason,
+            },
+        )
+
+
+class TestTheAccountSwitchCollapseDeclaresItsPrecondition:
+    """`d4b7c1e95a62` states its correctness condition in prose — after the
+    backfill, `NOT is_locked` must select exactly the rows the old
+    `WHERE is_active` index selected — and until memship-context#80 declared
+    no check. The one data shape that breaks the condition is an account
+    switched on and locked at once, which the downgrade path can produce: it
+    deliberately leaves the lock columns in place, and an administrator
+    reactivating through the old is_active endpoint touches only that column.
+    """
+
+    def test_consistent_switches_pass(self, pre_collapse_db):
+        _add_switch_user(pre_collapse_db, "on@example.org", is_active=True)
+        _add_switch_user(
+            pre_collapse_db,
+            "off.and.locked@example.org",
+            is_active=False,
+            is_locked=True,
+            locked_reason="Locked by hand, for conduct",
+        )
+        _add_switch_user(pre_collapse_db, "plain.off@example.org", is_active=False)
+
+        result = _preflight()
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "nothing blocking" in result.stdout
+
+    def test_an_account_switched_on_and_locked_is_refused(self, pre_collapse_db):
+        _add_switch_user(
+            pre_collapse_db,
+            "contradiction@example.org",
+            is_active=True,
+            is_locked=True,
+            locked_reason="Locked by hand, for conduct",
+        )
+
+        result = _preflight()
+
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "would be refused" in result.stdout
+        assert "d4b7c1e95a62" in result.stdout
+        assert "contradiction@example.org" in result.stdout
+
+    def test_the_migration_itself_refuses_the_same_contradiction(self, pre_collapse_db):
+        """`alembic upgrade head` on container start never runs the CLI gate,
+        so the migration re-invokes the check itself — one function with two
+        callers, like both checks before it — and makes no writes first."""
+        _add_switch_user(
+            pre_collapse_db,
+            "contradiction@example.org",
+            is_active=True,
+            is_locked=True,
+        )
+
+        with pytest.raises(RuntimeError, match="switched on"):
+            _migrate_to("d4b7c1e95a62")
+
+        with pre_collapse_db.connect() as conn:
+            assert (
+                conn.execute(
+                    sa.text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+                == BEFORE_THE_COLLAPSE
+            )

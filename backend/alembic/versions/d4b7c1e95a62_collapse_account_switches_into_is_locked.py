@@ -29,6 +29,15 @@ Those NULL rows lose nothing by being locked. ``authenticate_user`` filtered
 ``is_active == True`` and NULL is not True, so they could never sign in. This
 makes an existing fact explicit rather than changing behaviour.
 
+**Exactly one data shape violates the condition, and ``preflight_check`` below
+refuses on it** (memship-context#80): a row that is switched on *and* locked at
+once. The backfill skips it on both of its guards — it is active, and it is
+already locked — so it ends the migration locked, and ``NOT is_locked`` drops a
+row the old ``WHERE is_active`` index selected. Such a row records two
+administrator actions that contradict each other, and proceeding would resolve
+the contradiction silently in the lock's favour while deleting the only
+evidence of the other half. Picking that winner is not a migration's call.
+
 **The reasons written below state what is observable, not what is inferred.**
 Three populations arrive at ``is_active IS NOT TRUE``: duplicate logins the
 party repoint deactivated and kept as history (ADR 0003), self-registrations
@@ -70,8 +79,64 @@ _WAS_NOT_ACTIVE = (
     " (memship#518)"
 )
 
+FIND_CONTRADICTIONS = sa.text(
+    """
+    SELECT id, email, locked_reason
+      FROM users
+     WHERE is_active IS TRUE
+       AND is_locked IS TRUE
+     ORDER BY id
+    """
+)
+
+
+def preflight_check(conn) -> str | None:
+    """Why this migration would refuse, or ``None`` if it would not.
+
+    The correctness condition in the module docstring, made executable: a row
+    with ``is_active IS TRUE AND is_locked IS TRUE`` is the one shape the
+    backfill cannot carry over faithfully. Discovered by name from
+    `app/cli/preflight.py`, which runs it against the live database before the
+    stack is replaced (#194), and invoked again by ``upgrade()`` below so the
+    gate and the migration cannot disagree.
+
+    Both columns it reads exist from the initial schema, and the check is
+    consulted only while this migration is pending, so the schema this
+    migration leaves behind — where ``is_active`` is gone — never sees it.
+    """
+    rows = conn.execute(FIND_CONTRADICTIONS).all()
+    if not rows:
+        return None
+    accounts = "\n".join(
+        f"  {row.id} <{row.email}>"
+        + (
+            f" [locked: {row.locked_reason}]"
+            if row.locked_reason
+            else " [locked with no reason recorded]"
+        )
+        for row in rows
+    )
+    return (
+        f"Cannot collapse the account switches: {len(rows)} account(s) are "
+        "switched on (is_active) and locked (is_locked) at the same time. The "
+        "collapse keeps the lock and drops is_active, so it would silently "
+        "discard the switch an administrator left on.\n\n"
+        f"{accounts}\n\n"
+        "For each account decide which switch is right: clear the lock "
+        "(is_locked = false, locked_at = NULL, locked_reason = NULL) to keep "
+        "the account able to sign in, or switch it off (is_active = false) to "
+        "keep the lock, then run the upgrade again."
+    )
+
 
 def upgrade() -> None:
+    blocked = preflight_check(op.get_bind())
+    if blocked:
+        raise RuntimeError(
+            f"\n\n{blocked}\n"
+            "Nothing has been changed — this migration made no writes.\n"
+        )
+
     # 1. Carry the old flag over. `IS NOT TRUE` catches the NULL rows too; see
     #    the correctness condition in the docstring.
     op.execute(
