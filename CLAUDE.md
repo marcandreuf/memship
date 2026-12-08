@@ -183,7 +183,28 @@ the click the receipt became a Cancelled page that correctly has no Send
 reminder button. The query now asks for `origin=membership`, the rows no
 concurrent spec cancels, which the seed always provides.
 
-**Current size, measured 2026-12-04: 62 spec files, 372 tests**, after #653
+**Current size, re-verified 2026-12-08: 62 spec files, 372 tests** — unchanged
+since 2026-12-04, because none of the nine merges #674 to #682 added a spec, and
+`find` was re-run against this paragraph rather than trusted. Four
+`test:parallel:prod` runs that day, **all 372/372 with no screenshots**: three
+validating branches at 10:05, 10:34 and 10:20 wall clock with the four workers
+within 27s of each other every time, then one on merged `main` at `793ad64`
+after all three landed, at **9:27 wall clock, 33:44 of spec time, and a
+16-second spread across the workers — the tightest recorded**. So the ~10:20
+branch figures were scheduling, not growth: the spread between identical runs
+still swallows the difference, as it has every time it has been measured.
+
+**That fourth run is the one worth copying.** The three branches were each based
+on `7c44281` and none contained the others, so merged `main` was a combination no
+suite had run: every PR was green against yesterday's main, not against its
+siblings. A batch merge therefore needs one run on the merged result, not just
+one run per branch — the "again before tagging" rule above, applied at the point
+the branches combine rather than at the tag. It also caught nothing, which is the
+outcome to expect and no argument against doing it; the backend suite reconciled
+to 3794 exactly (+4, +1 and +32 over 3757), which is how you know the merges lost
+nothing.
+
+Previous measurement, 2026-12-04: 62 spec files, 372 tests, after #653
 added `members/unconfirmed-registration.cy.ts` (2 tests). Two
 `test:parallel:prod` runs that day on this branch. The first reported 372/372
 but left one screenshot — the fifth flake above, fixed rather than re-run. The
