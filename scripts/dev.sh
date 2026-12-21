@@ -1,7 +1,7 @@
 #!/bin/bash
 # Memship Dev Environment Manager
 # Backend runs in Docker (API + DB), Frontend runs locally with pnpm
-# Usage: ./scripts/dev.sh {start|stop|restart|status|logs|seed|test} [backend|frontend|worker|beat|all]
+# Usage: ./scripts/dev.sh {start|stop|restart|status|logs|seed|test|doctor} [backend|frontend|worker|beat|all]
 
 set -e
 
@@ -343,6 +343,17 @@ case "$ACTION" in
     shell)
         docker compose -f "$BACKEND_COMPOSE" exec api bash
         ;;
+    doctor)
+        # The same health script a self-hoster runs on a server, pointed at the
+        # dev stack. Everything it reads from a deployment's .env — the off-site
+        # backup target, the public URLs, TLS, the session key on disk — has no
+        # answer here and is reported as not checked, which is the honest result:
+        # the dev stack keeps no .env beside its Compose file and its state lives
+        # in named volumes. What does answer is every service's state and health,
+        # the API, the database, the migrations, Redis, the worker and beat.
+        shift
+        "$SCRIPT_DIR/doctor.sh" --compose-file "$BACKEND_COMPOSE" "$@"
+        ;;
     shelltest)
         # The deployment scripts' shell guards, in a Linux container on a copy
         # of the tree (#548). They also run natively on Linux, macOS and Git
@@ -402,7 +413,7 @@ case "$ACTION" in
     *)
         echo -e "${BOLD}Memship Dev Environment Manager${NC}"
         echo ""
-        echo "Usage: $0 {start|stop|restart|status|logs|seed|passwd|test|shell|migration|e2e} [backend|frontend|worker|beat|all]"
+        echo "Usage: $0 {start|stop|restart|status|logs|seed|passwd|test|shell|doctor|migration|e2e} [backend|frontend|worker|beat|all]"
         echo ""
         echo -e "${BOLD}Commands:${NC}"
         echo "  start [target]    - Start services"
@@ -417,6 +428,7 @@ case "$ACTION" in
         echo "  reset             - Wipe DB, restart backend, and re-seed with test data"
         echo "  test [args]       - Run backend tests in the container (args go to pytest)"
         echo "  shell             - Open a shell in the API container"
+        echo "  doctor            - Health-check the dev stack with scripts/doctor.sh"
         echo "  shelltest [mode]  - Shell guards in a Linux container: run (default), mutate, lint"
         echo "  migration \"msg\"   - Autogenerate an Alembic revision from the model changes"
         echo "  e2e               - Run Cypress E2E tests (headless)"

@@ -37,6 +37,28 @@
 #                         creates, so the real df the disk check falls back
 #                         to always has a path that exists (#548)
 #
+# doctor.sh asks about every service rather than only the database, so these
+# answer per service. The name is carried in the container id `compose ps -q`
+# returns, `c0ffee00-<service>`, which is how `docker inspect` knows which one it
+# is being asked about.
+#
+#   STUB_NO_CONTAINER     services with no container at all, space separated
+#   STUB_SERVICE_STATE    per-service container state, `svc=state` pairs;
+#                         anything not named is `running`
+#   STUB_SERVICE_HEALTH   per-service healthcheck result, `svc=status` pairs;
+#                         anything not named has no healthcheck, which is an
+#                         empty string and must stay distinguishable from
+#                         `unhealthy`
+#   STUB_SERVICE_RESTARTS per-service restart count, `svc=N` pairs; default 0
+#   STUB_PG_ISREADY_FAIL  1 → `exec db pg_isready` answers nothing
+#   STUB_REDIS_NO_PONG    1 → `exec redis redis-cli ping` answers nothing
+#   STUB_CELERY_PING_FAIL 1 → `exec celery-worker celery … inspect ping` fails
+#   STUB_ALEMBIC_CURRENT  revision `exec api alembic current` reports
+#   STUB_ALEMBIC_HEADS    revision `exec api alembic heads` reports
+#   STUB_BEAT_ENTRIES     what the beat-schedule probe prints, `\n`-separated
+#                         `<name> <epoch>` lines
+#   STUB_BEAT_UNREADABLE  1 → the probe fails, as a locked or moved store does
+#
 # It is deliberately not a docker emulator. It answers the calls these scripts
 # make, and anything else it does not recognise exits 0 silently — a stub that
 # died on an unrecognised call would turn every new docker invocation in the
@@ -47,6 +69,16 @@ set -u
 if [ -n "${STUB_LOG:-}" ]; then
     printf 'docker %s\n' "$*" >>"$STUB_LOG"
 fi
+
+# pair_value <pairs> <key> <default> — read `key=value` out of a space-separated
+# list, which is how the per-service knobs above are spelled.
+pair_value() {
+    local pair
+    for pair in $1; do
+        [ "${pair%%=*}" = "$2" ] && { printf '%s' "${pair#*=}"; return 0; }
+    done
+    printf '%s' "$3"
+}
 
 # ---------------------------------------------------------------- top level
 
@@ -82,8 +114,34 @@ case "${1:-}" in
         printf 'Error: No such image\n' >&2
         exit 1 ;;
     inspect)
-        # verify-deployment.sh's failure report only.
-        printf '  state=running exit=0 restarts=0\n'
+        # `docker inspect <cid> --format <go template>`, from
+        # verify-deployment.sh's failure report and from doctor.sh's service
+        # table. There is no template engine here: the tokens those two formats
+        # use are substituted literally, so a format that grows a token this
+        # does not know shows up as an unsubstituted `{{…}}` in the test output
+        # rather than as a silently wrong answer.
+        shift
+        cid=""
+        fmt=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --format) fmt="${2:-}"; shift 2 ;;
+                --format=*) fmt="${1#--format=}"; shift ;;
+                -*) shift ;;
+                *) cid="$1"; shift ;;
+            esac
+        done
+        svc="${cid#c0ffee00-}"
+        state="$(pair_value "${STUB_SERVICE_STATE:-}" "$svc" running)"
+        health="$(pair_value "${STUB_SERVICE_HEALTH:-}" "$svc" '')"
+        restarts="$(pair_value "${STUB_SERVICE_RESTARTS:-}" "$svc" 0)"
+        exit_code=0
+        [ "$state" = "running" ] || exit_code=1
+        fmt="${fmt//'{{if .State.Health}}{{.State.Health.Status}}{{end}}'/$health}"
+        fmt="${fmt//'{{.State.Status}}'/$state}"
+        fmt="${fmt//'{{.State.ExitCode}}'/$exit_code}"
+        fmt="${fmt//'{{.RestartCount}}'/$restarts}"
+        printf '%s\n' "$fmt"
         exit 0 ;;
     run)
         # push-backup.sh's s3:// target: `docker run … <aws-cli image> s3 <op> …`.
@@ -125,13 +183,25 @@ case "$SUB" in
     version) exit 0 ;;
 
     ps)
-        # Two callers, two shapes. upgrade.sh and install.sh ask `--quiet db`
+        # Three callers, three shapes. upgrade.sh and install.sh ask `--quiet db`
         # and treat any output as "a db container exists"; db-backup.sh asks
-        # `--status running` and greps the output for `memship-db`.
+        # `--status running` and greps the output for `memship-db`; doctor.sh
+        # asks `-q <service>` for every service in the stack and hands what comes
+        # back to `docker inspect`.
         [ "${STUB_DB_RUNNING:-0}" = "1" ] || exit 0
+        # The service, when one was named: the last argument that is not a flag.
+        svc=""
+        for arg in "$@"; do
+            case "$arg" in -*) ;; *) svc="$arg" ;; esac
+        done
+        case " ${STUB_NO_CONTAINER:-} " in
+            *" $svc "*) exit 0 ;;
+        esac
         case " $* " in
             *' --quiet '*|*' -q '*)
-                printf 'c0ffee00db00\n' ;;
+                # Carries the service name, so `docker inspect` can answer per
+                # service. Callers only test it for emptiness.
+                printf 'c0ffee00-%s\n' "${svc:-db}" ;;
             *' --status '*)
                 printf 'NAME        IMAGE   STATUS\n'
                 printf 'memship-db  postgres:15-alpine   Up 2 hours\n' ;;
@@ -228,7 +298,40 @@ case "$SUB" in
             fi
             exit 0
         fi
-        # verify-deployment.sh's celery ping.
+        # ---------------------------------------------------- doctor.sh's probes
+        #
+        # Each one is a different question asked of a different container, and
+        # each has to be able to answer "no" without the others changing.
+        case " $* " in
+            *' pg_isready '*)
+                [ "${STUB_PG_ISREADY_FAIL:-0}" = "1" ] && exit 1
+                printf '/var/run/postgresql:5432 - accepting connections\n'
+                exit 0 ;;
+            *' redis-cli ping '*)
+                [ "${STUB_REDIS_NO_PONG:-0}" = "1" ] && exit 1
+                printf 'PONG\n'
+                exit 0 ;;
+            *' alembic current '*)
+                printf '%s\n' "${STUB_ALEMBIC_CURRENT-4f71e702768a (head)}"
+                exit 0 ;;
+            *' alembic heads '*)
+                printf '%s\n' "${STUB_ALEMBIC_HEADS-4f71e702768a (head)}"
+                exit 0 ;;
+            *' python - '*)
+                # The beat-schedule probe, whose program arrives on stdin. It
+                # has to be drained: the caller pipes into this under pipefail,
+                # and a stub that exits without reading kills the producer with
+                # SIGPIPE.
+                cat >/dev/null
+                [ "${STUB_BEAT_UNREADABLE:-0}" = "1" ] && exit 1
+                printf '%b' "${STUB_BEAT_ENTRIES:-}"
+                exit 0 ;;
+        esac
+        # verify-deployment.sh's celery ping, and doctor.sh's.
+        case " $* " in
+            *' inspect ping '*)
+                [ "${STUB_CELERY_PING_FAIL:-0}" = "1" ] && exit 1 ;;
+        esac
         exit 0 ;;
 
     logs) exit 0 ;;
