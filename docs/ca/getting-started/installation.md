@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/installation.md -->
-<!-- source-hash: 7168ab57c6a9 -->
+<!-- source-hash: 5f1d440504e7 -->
 
 # Instal·lació (Docker)
 
@@ -102,10 +102,10 @@ Ara passa a ser l'usuari de desplegament; res del que segueix necessita root. `i
 MEMSHIP_VERSION=3.7.0
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C /srv/openmemship/app --strip-components=1
-cd /srv/openmemship/app
-./scripts/install.sh --data-root /srv/openmemship/data --domain memship.example.com \
-                     --tag "$MEMSHIP_VERSION"
+  | tar -xz -C /srv/openmemship/app --strip-components=1 \
+  && cd /srv/openmemship/app \
+  && ./scripts/install.sh --data-root /srv/openmemship/data --domain memship.example.com \
+                          --tag "$MEMSHIP_VERSION"
 ```
 
 L'script de bootstrap del teu directori personal ja ha fet la seva feina i el pots esborrar.
@@ -248,9 +248,9 @@ MEMSHIP_VERSION=3.7.0
 
 mkdir -p memship
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C memship --strip-components=1
-cd memship
-cp .env.example .env
+  | tar -xz -C memship --strip-components=1 \
+  && cd memship \
+  && cp .env.example .env
 ```
 
 Després defineix, com a mínim:

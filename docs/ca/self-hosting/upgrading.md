@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/upgrading.md -->
-<!-- source-hash: eb790dabb3c0 -->
+<!-- source-hash: c60249e6805e -->
 
 # Actualitzar
 
@@ -32,18 +32,44 @@ curl -s http://127.0.0.1:8003/api/v1/health
 paràmetres obligatoris s'hi assenyalen, a la
 [pàgina de versions](https://github.com/marcandreuf/memship/releases).
 
-Després, dues ordres. Refresca els fitxers del desplegament i aplica la versió:
+**Ara passa a ser l'usuari propietari del directori d'instal·lació; res del que segueix necessita
+root.** Una instal·lació feta segons la guia deixa aquest directori en mans de l'usuari de
+desplegament, `sudo install -d -o deploy -g deploy`, i el compte amb sudo amb què entres al
+servidor és un altre que no hi pot escriure. La primera ordre de sota escriu en aquest directori.
+Si no recordes quin compte n'és el propietari, el directori mateix ho diu:
+
+```bash
+MEMSHIP_APP=/srv/openmemship/app   # wherever your install lives
+
+stat -c '%U' "$MEMSHIP_APP"        # deploy, en una instal·lació feta segons la guia
+su - deploy                        # o bé: sudo -iu deploy
+```
+
+> **Posar `sudo` davant de `curl` no serveix de res.** `curl` no és qui escriu al directori
+> d'instal·lació: escriu a la canonada. Qui escriu és `tar`, a l'altre extrem, i conserva l'uid del
+> shell que l'ha engegat. Elevar la meitat equivocada de la canonada dona el mateix mur de
+> `tar: ... Operation not permitted`, mira
+> [Resolució de problemes](troubleshooting.md#actualitzar).
+
+`su -` obre un shell d'inici de sessió nou, així que defineix les variables a l'altra banda.
+Després, dues ordres encadenades. Refresca els fitxers del desplegament i aplica la versió:
 
 ```bash
 MEMSHIP_VERSION=3.7.0
 MEMSHIP_APP=/srv/openmemship/app          # wherever your install lives
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C "$MEMSHIP_APP" --strip-components=1
-
-cd "$MEMSHIP_APP"
-./scripts/upgrade.sh "$MEMSHIP_VERSION"
+  | tar -xz -C "$MEMSHIP_APP" --strip-components=1 \
+  && cd "$MEMSHIP_APP" \
+  && ./scripts/upgrade.sh "$MEMSHIP_VERSION"
 ```
+
+**Per què el `&&`.** Una canonada retorna l'estat de sortida de la darrera ordre, que aquí és
+`tar`, de manera que un refresc que no ha pogut escriure surt amb un codi diferent de zero i la
+cadena s'atura abans d'`upgrade.sh`. En línies separades les dues ordres són independents, i un
+bloc enganxat aplica la versió sobre un directori refrescat només fins on `tar` ha arribat. El pas
+5 de més avall compara `docker-compose.yml` i el `Caddyfile`, i res més, així que detecta un
+refresc que no s'ha fet, no qualsevol refresc fet a mitges.
 
 **Per què la primera ordre.** Una part de cada versió es distribueix al costat de les imatges i
 no a dins: `docker-compose.yml`, el `Caddyfile`, `scripts/`. Canviar només `IMAGE_TAG` deixa una
