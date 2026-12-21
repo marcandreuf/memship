@@ -28,18 +28,42 @@ curl -s http://127.0.0.1:8003/api/v1/health
 **Review the release notes** for the target version first, breaking changes and new required
 settings are called out there, on the [releases page](https://github.com/marcandreuf/memship/releases).
 
-Then two commands. Refresh the deployment files, then apply the version:
+**Now become the user that owns the install directory, nothing below needs root.** A documented
+install gives that directory to the deploy user, `sudo install -d -o deploy -g deploy`, and the
+sudo-capable account you log in with is a different one that cannot write into it. The first
+command below writes into that directory. If you do not remember which account owns it, the
+directory itself says so:
+
+```bash
+MEMSHIP_APP=/srv/openmemship/app   # wherever your install lives
+
+stat -c '%U' "$MEMSHIP_APP"        # deploy, on an install that followed the guide
+su - deploy                        # or: sudo -iu deploy
+```
+
+> **Putting `sudo` in front of `curl` does not help.** `curl` is not what writes into the install
+> directory, it writes into the pipe. `tar` is what writes, at the other end, and it keeps the uid
+> of the shell that started it. Elevating the wrong half of the pipeline produces the same wall of
+> `tar: ... Operation not permitted`, see [Troubleshooting](troubleshooting.md#upgrading).
+
+`su -` starts a fresh login shell, so set the variables on the other side of it. Then two commands,
+chained. Refresh the deployment files, then apply the version:
 
 ```bash
 MEMSHIP_VERSION=3.7.0
 MEMSHIP_APP=/srv/openmemship/app          # wherever your install lives
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C "$MEMSHIP_APP" --strip-components=1
-
-cd "$MEMSHIP_APP"
-./scripts/upgrade.sh "$MEMSHIP_VERSION"
+  | tar -xz -C "$MEMSHIP_APP" --strip-components=1 \
+  && cd "$MEMSHIP_APP" \
+  && ./scripts/upgrade.sh "$MEMSHIP_VERSION"
 ```
+
+**Why the `&&`.** A pipeline reports the exit status of its last command, which here is `tar`, so a
+refresh that could not write exits non-zero and the chain stops before `upgrade.sh`. On separate
+lines the two are independent, and a pasted block applies the version over a directory refreshed
+only as far as `tar` got. Step 5 below compares `docker-compose.yml` and the `Caddyfile` and
+nothing else, so it catches a refresh that never ran, not every refresh that ran half way.
 
 **Why the first command.** Part of a release ships alongside the images rather than inside
 them, `docker-compose.yml`, the `Caddyfile`, `scripts/`. Bumping `IMAGE_TAG` alone leaves an
