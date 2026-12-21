@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: 6b2406ebf082 -->
+<!-- source-hash: 9dabde581eb3 -->
 
 # Resolució de problemes
 
@@ -214,8 +214,9 @@ de desplegament no pot escriure `.env` ni executar l'actualització següent.
 
 En tots dos casos, completa el refresc **abans** d'`./scripts/upgrade.sh`. Un directori refrescat a
 mitges pot tenir un `docker-compose.yml` nou al costat dels `scripts/` de la versió anterior, i la
-comprovació dels fitxers de desplegament del pas 5 del procediment d'actualització només compara
-`docker-compose.yml` i el `Caddyfile`.
+comprovació dels fitxers de desplegament del pas 6 del procediment d'actualització anomena cada
+fitxer que troba així: compara `docker-compose.yml`, el `Caddyfile` i tots els fitxers de
+`scripts/` per checksum.
 
 ## Està en marxa però no hi puc accedir
 

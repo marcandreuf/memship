@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/upgrading.md -->
-<!-- source-hash: c60249e6805e -->
+<!-- source-hash: ac872f974f4d -->
 
 # Actualitzar
 
@@ -68,8 +68,9 @@ curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_
 `tar`, de manera que un refresc que no ha pogut escriure surt amb un codi diferent de zero i la
 cadena s'atura abans d'`upgrade.sh`. En línies separades les dues ordres són independents, i un
 bloc enganxat aplica la versió sobre un directori refrescat només fins on `tar` ha arribat. El pas
-5 de més avall compara `docker-compose.yml` i el `Caddyfile`, i res més, així que detecta un
-refresc que no s'ha fet, no qualsevol refresc fet a mitges.
+6 de més avall compara `docker-compose.yml`, el `Caddyfile` i tots els fitxers de `scripts/`, que
+és tot el que una versió distribueix aquí, així que detecta un refresc que no s'ha fet i un refresc
+que s'ha quedat a mitges en aquests fitxers.
 
 **Per què la primera ordre.** Una part de cada versió es distribueix al costat de les imatges i
 no a dins: `docker-compose.yml`, el `Caddyfile`, `scripts/`. Canviar només `IMAGE_TAG` deixa una
@@ -82,13 +83,30 @@ del shell: un `curl | tar` enganxat tot sol, sense el `cd`, desempaqueta una ver
 trobis i no diu res. Tingues en compte també que desempaquetar *afegeix i substitueix*; mai no
 elimina, així que un fitxer que una versió ha suprimit es queda fins que l'eliminis tu.
 
-**No cal que recordis aquest pas.** `upgrade.sh` ho comprova, mira el pas 5 més avall.
+**No cal que recordis aquest pas.** `upgrade.sh` ho comprova, mira els passos 1 i 6 més avall.
 
-**Què fa la segona**, per ordre, aturant-se si falla qualsevol pas. Els passos de l'1 al 7
+**Què fa la segona**, per ordre, aturant-se si falla qualsevol pas. Els passos de l'1 al 8
 s'executen tots **abans de substituir res a la instància**, així que si qualsevol d'ells s'atura,
 la versió que tenies continua servint, i cada refús indica l'estat que ha trobat:
 
-1. **Es nega a anar enrere.** Tornar a fixar `IMAGE_TAG` fa tornar enrere les imatges però no
+1. **Refusa un directori d'instal·lació que aquest compte no pot escriure.** S'executa el primer,
+   abans que tota la resta, perquè és la condició que decideix si la primera ordre de més amunt
+   podia funcionar. Recorre tot el directori en lloc de provar-ne només l'arrel, i s'atura al
+   primer fitxer que pertany a un altre compte, indicant aquest fitxer, el seu propietari, el
+   compte amb què l'estàs executant i el `su -` que ho arregla. Un directori amb l'arrel
+   escrivible i subdirectoris que no ho són és justament l'arbre que fa que `tar` escrigui una
+   part de la versió i se salti la resta, així que provar només el directori en si passaria
+   precisament en l'únic cas que val la pena detectar.
+
+   Executar-lo com a root es refusa pel motiu contrari. Root ho escriu tot, de manera que el
+   refresc funciona i deixa enrere fitxers propietat de root que l'usuari de desplegament no podrà
+   refrescar la propera vegada, cosa que trasllada el refresc aplicat a mitges a l'actualització
+   següent en lloc d'a aquesta.
+
+   `--skip-owner-check` continua igualment, per a un desplegament amb una propietat mixta
+   deliberada.
+
+2. **Es nega a anar enrere.** Tornar a fixar `IMAGE_TAG` fa tornar enrere les imatges però no
    l'esquema, així que una versió més antiga es troba amb una base de dades que no entén. En lloc
    d'això, restaura la instantània presa abans d'actualitzar, mira
    [Tornar enrere](#tornar-enrere). Si saps que la versió que deixes no portava cap migració, o ja
@@ -96,7 +114,7 @@ la versió que tenies continua servint, i cada refús indica l'estat que ha trob
    versions publicades: una RC o una instal·lació amb `latest` no tenen cap ordre sobre el qual
    raonar, així que es deixen tranquil·les en lloc d'endevinar.
 
-2. **Comprova que `.env` porta el que la versió espera.** Compara els paràmetres del teu `.env`
+3. **Comprova que `.env` porta el que la versió espera.** Compara els paràmetres del teu `.env`
    amb els que l'instal·lador d'aquesta versió escriu en un `.env` que crea. Un `.env` escrit per
    la mateixa versió els té tots, així que en una instància al dia no diu res; en una d'antiga
    indica què s'hi ha afegit des d'aleshores, que és el paràgraf de les notes de la versió que
@@ -107,7 +125,7 @@ la versió que tenies continua servint, i cada refús indica l'estat que ha trob
    s'acceptaria, es perdria, i l'entorn arrencaria amb el que apunti `latest`. Afegeix la línia i
    torna-ho a executar.
 
-3. **Comprova que hi ha espai al disc** per a les imatges que està a punt de descarregar i per a
+4. **Comprova que hi ha espai al disc** per a les imatges que està a punt de descarregar i per a
    la instantània que està a punt d'escriure, abans de fer cap de les dues coses. Una
    actualització que es queda sense espai a mig camí és pitjor que una que es nega: la base de
    dades i el proxy escriuen al mateix disc que la descàrrega està omplint.
@@ -124,16 +142,22 @@ la versió que tenies continua servint, i cada refús indica l'estat que ha trob
    `--skip-disk-check` continua igualment, per a una màquina on `df` informa malament de
    l'emmagatzematge, un sistema de fitxers de xarxa o thin provisioning per sota.
 
-4. **Descarrega les imatges de la versió.** Totes, abans de tocar res de la instància, així que
+5. **Descarrega les imatges de la versió.** Totes, abans de tocar res de la instància, així que
    una versió que no existeix, o una versió amb imatges que no s'han publicat totes, és una
    actualització que es nega mentre l'antiga continua servint. No se substitueix res i encara no
    s'escriu cap instantània, així que no costa res quan s'atura.
 
-5. **Confirma que els fitxers del desplegament d'aquí són els de la versió.** Compara
-   `docker-compose.yml` i el `Caddyfile` del directori d'instal·lació, per checksum, amb el que la
-   versió espera que siguin, i s'atura si difereixen, que és l'aspecte que té una actualització en
-   què s'ha saltat la primera ordre. S'executa abans de la instantània, així que un refresc oblidat
-   no costa res.
+6. **Confirma que els fitxers del desplegament d'aquí són els de la versió.** Compara
+   `docker-compose.yml`, el `Caddyfile` i tots els fitxers de `scripts/` del directori
+   d'instal·lació, per checksum, amb el que la versió espera que siguin, i s'atura si difereixen,
+   indicant-los un per un, que és l'aspecte que té una actualització en què s'ha saltat la primera
+   ordre. S'executa abans de la instantània, així que un refresc oblidat no costa res.
+
+   `scripts/` entra en aquesta comparació perquè es llegeix molt després de l'actualització: el
+   cron executa `./scripts/push-backup.sh` des d'aquest directori, així que una còpia obsoleta fa
+   la còpia de seguretat de la instància en una versió diferent de la que està servint, durant tot
+   el temps que ningú no ho miri. Un refús que anomena un fitxer de `scripts/` és això, no cap
+   problema de la pila.
 
    Els checksums esperats viatgen **dins la imatge**, escrits com una etiqueta quan es va
    construir, i es llegeixen de la còpia que s'acaba de descarregar. Llegir-los només necessita el
@@ -149,29 +173,29 @@ la versió que tenies continua servint, i cada refús indica l'estat que ha trob
    Si mantens aquests fitxers tu mateix (un desplegament que conserva un fitxer de Compose
    personalitzat, per exemple), `--skip-file-check` continua sense comparar-los.
 
-6. **Fa una còpia de la base de dades** amb `scripts/db-backup.sh`. Una versió que porta una
+7. **Fa una còpia de la base de dades** amb `scripts/db-backup.sh`. Una versió que porta una
    migració d'esquema no es pot desfer tornant a fixar `IMAGE_TAG`: les imatges tornen enrere,
    l'esquema migrat no, així que aquest bolcat és l'única sortida d'una actualització fallida. Si
    falla, l'actualització no es fa. En una primera instal·lació encara no hi ha base de dades i ho
    diu en lloc d'això.
 
-7. **Executa les comprovacions pròpies de la versió contra la base de dades** que la versió antiga
+8. **Executa les comprovacions pròpies de la versió contra la base de dades** que la versió antiga
    encara està servint. Una migració que es negaria (mira més avall) ho diu ara, mentre la
    instància continua funcionant, i no es canvia res. Superar-les vol dir que no es vulnera cap
    condició prèvia de dades declarada per una migració, no que l'actualització no pugui fallar
    per altres motius.
 
-8. **Aplica la versió** mitjançant `scripts/install.sh --tag "$MEMSHIP_VERSION"`, que escriu
+9. **Aplica la versió** mitjançant `scripts/install.sh --tag "$MEMSHIP_VERSION"`, que escriu
    `IMAGE_TAG`, descarrega i recrea l'entorn. Mai no sobreescriu un `.env` existent. També força la
    recreació de Caddy, cosa important: el `Caddyfile` és un bind mount, així que canviar-ne el
    contingut no dona a `docker compose up -d` cap motiu per recrear el contenidor, i altrament
    continuaria servint la configuració antiga.
 
-9. **Verifica el resultat** amb `scripts/verify-deployment.sh`, que espera l'API, comprova que
-   informa de la versió que acabes de desplegar i fa un ping al worker de Celery. Que `docker compose
-   up -d` retorni només diu que s'han creat els contenidors: les migracions s'executen abans que
-   l'API serveixi, així que una de fallida sembla una API que no respon mai més que no pas un
-   contenidor que ha mort.
+10. **Verifica el resultat** amb `scripts/verify-deployment.sh`, que espera l'API, comprova que
+    informa de la versió que acabes de desplegar i fa un ping al worker de Celery. Que `docker compose
+    up -d` retorni només diu que s'han creat els contenidors: les migracions s'executen abans que
+    l'API serveixi, així que una de fallida sembla una API que no respon mai més que no pas un
+    contenidor que ha mort.
 
 Aquesta és la mateixa ordre que el workflow de desplegament executa per SSH, deliberadament: el
 que està automatitzat i el que escriu un operador no s'haurien de separar.

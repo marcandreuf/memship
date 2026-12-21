@@ -203,8 +203,8 @@ user cannot write `.env` or run the next upgrade at all.
 
 Either way, run the refresh to completion **before** `./scripts/upgrade.sh`. A part-refreshed
 directory can hold a new `docker-compose.yml` beside the previous release's `scripts/`, and the
-deployment-file check in step 5 of the upgrade procedure compares `docker-compose.yml` and the
-`Caddyfile` only.
+deployment-file check in step 6 of the upgrade procedure names each file it finds that way: it
+compares `docker-compose.yml`, the `Caddyfile` and every file in `scripts/` by checksum.
 
 ## It is running but I cannot reach it
 
