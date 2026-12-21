@@ -25,6 +25,7 @@ INSTALL="scripts/install.sh"
 UPGRADE="scripts/upgrade.sh"
 PUSH="scripts/push-backup.sh"
 RESTORE="scripts/db-restore.sh"
+DEV="scripts/dev.sh"
 
 survivors=0
 checked=0
@@ -147,6 +148,15 @@ mutate "$RESTORE" "a service that reconnects before the drop is left attached" \
 
 mutate "$RESTORE" "a refused drop is reported as a successful restore" \
     's/if ! docker compose exec -T db psql -U memship -d postgres --quiet -v ON_ERROR_STOP=1 \\/if docker compose exec -T db psql -U memship -d postgres --quiet -v ON_ERROR_STOP=0 \\/'
+
+mutate "$DEV" "the worker status greps the ps table for celery again, so beat answers for it" \
+    's@if running_service "celery-worker"; then@if docker compose -f "$BACKEND_COMPOSE" ps --status running 2>/dev/null | grep -q "celery"; then@'
+
+mutate "$DEV" "the beat status asks about the worker" \
+    's@if running_service "celery-beat"; then@if running_service "celery-worker"; then@'
+
+mutate "$DEV" "the service check reads the ps table instead of the service list" \
+    's@ps --status running --services@ps --status running@'
 
 printf '\n%s mutations, %s survived\n' "$checked" "$survivors"
 [ "$survivors" -eq 0 ]

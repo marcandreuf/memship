@@ -25,6 +25,9 @@
 #
 #   STUB_LOG              file to append the call log to (required in practice)
 #   STUB_DB_RUNNING       1 → `compose ps` reports a db container, 0 → none
+#   STUB_RUNNING_SERVICES the compose services `ps` reports as running, space
+#                         separated; drives both `--services` and the table,
+#                         and takes the place of STUB_DB_RUNNING when set
 #   STUB_PULL_FAIL        1 → `compose pull` exits 1 with a manifest error
 #   STUB_PREFLIGHT_EXIT   exit code for `compose run … app.cli.preflight`
 #   STUB_LABEL            value of the org.memship.deployment-files label;
@@ -125,18 +128,36 @@ case "$SUB" in
     version) exit 0 ;;
 
     ps)
-        # Two callers, two shapes. upgrade.sh and install.sh ask `--quiet db`
+        # Three callers, three shapes. upgrade.sh and install.sh ask `--quiet db`
         # and treat any output as "a db container exists"; db-backup.sh asks
-        # `--status running` and greps the output for `memship-db`.
-        [ "${STUB_DB_RUNNING:-0}" = "1" ] || exit 0
+        # `--status running` and greps the output for `memship-db`; dev.sh's
+        # status helpers ask `--status running --services` and match a service
+        # name exactly.
+        #
+        # STUB_RUNNING_SERVICES names the running services, space separated.
+        # STUB_DB_RUNNING=1 is the older knob and means the same as naming just
+        # `db`. The table shape is derived from the same list, container names
+        # and all, because that is what the substring match of #694 read: a
+        # caller asking about `celery-worker` matched `memship-celery-beat`.
+        RUNNING="${STUB_RUNNING_SERVICES:-}"
+        if [ -z "$RUNNING" ] && [ "${STUB_DB_RUNNING:-0}" = "1" ]; then
+            RUNNING="db"
+        fi
+        [ -n "$RUNNING" ] || exit 0
         case " $* " in
+            *' --services '*)
+                for svc in $RUNNING; do printf '%s\n' "$svc"; done ;;
             *' --quiet '*|*' -q '*)
                 printf 'c0ffee00db00\n' ;;
             *' --status '*)
-                printf 'NAME        IMAGE   STATUS\n'
-                printf 'memship-db  postgres:15-alpine   Up 2 hours\n' ;;
+                printf 'NAME        IMAGE   SERVICE   STATUS\n'
+                for svc in $RUNNING; do
+                    printf 'memship-%s  image   %s   Up 2 hours\n' "$svc" "$svc"
+                done ;;
             *)
-                printf 'memship-db  postgres:15-alpine   Up 2 hours\n' ;;
+                for svc in $RUNNING; do
+                    printf 'memship-%s  image   %s   Up 2 hours\n' "$svc" "$svc"
+                done ;;
         esac
         exit 0 ;;
 
