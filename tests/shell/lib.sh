@@ -160,7 +160,8 @@ run_script() {
 # that call in bash: it stays set afterwards. Without this, one case's failing
 # pull silently becomes the next six cases' failing pull, and they pass for the
 # wrong reason or fail for a reason that is not in the test.
-STUB_KNOBS="STUB_DB_RUNNING STUB_PULL_FAIL STUB_PREFLIGHT_EXIT STUB_LABEL
+STUB_KNOBS="STUB_DB_RUNNING STUB_RUNNING_SERVICES
+            STUB_PULL_FAIL STUB_PREFLIGHT_EXIT STUB_LABEL
             STUB_IMAGES_LOCAL STUB_HAS_USERS STUB_DOCKER_ROOT
             STUB_HEALTH_VERSION STUB_PUBLIC_IP STUB_RESOLVES_TO
             STUB_DF_FREE_KB STUB_DF_SPLIT STUB_FOREIGN
