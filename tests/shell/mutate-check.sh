@@ -89,6 +89,18 @@ mutate "$UPGRADE" "checks that could not run count as checks that passed" \
 mutate "$UPGRADE" "stale deployment files are reported and allowed" \
     's/^        \*)  printf .\\nUpgrade stopped: the deployment files/        99) printf '"'"'\\nUpgrade stopped: the deployment files/'
 
+mutate "$UPGRADE" "only the first manifest entry is compared" \
+    's/^    for entry in \$manifest; do$/    for entry in ${manifest%% *}; do/'
+
+mutate "$UPGRADE" "the ownership preflight never refuses" \
+    's/^    if \[ -n "\$FOREIGN" \]; then$/    if [ -n "" ]; then/'
+
+mutate "$UPGRADE" "the ownership preflight is skipped for everyone" \
+    's/^if \[ "\$SKIP_OWNER_CHECK" -eq 0 \]; then$/if [ "$SKIP_OWNER_CHECK" -eq 9 ]; then/'
+
+mutate "$UPGRADE" "the ownership preflight tests the top directory, not the tree" \
+    's|^    FOREIGN="\$(foreign_owned)"$|    FOREIGN=""; [ -w "$REPO_ROOT" ] \|\| FOREIGN="somebody $REPO_ROOT"|'
+
 mutate "$UPGRADE" "a missing .env setting no longer refuses over IMAGE_TAG" \
     "s/            \*' IMAGE_TAG '\*)/            *' NOTHING_AT_ALL '*)/"
 

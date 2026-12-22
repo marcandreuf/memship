@@ -101,10 +101,13 @@ skip_case() {
 
 # The checksums the deployment files in the current sandbox actually have, in
 # the format the image label carries. Spelled the way both build-images.yml and
-# upgrade.sh spell it — `sha256sum <file`, so the output carries no filename.
+# upgrade.sh spell it — `sha256sum <file`, so the output carries no filename,
+# and scripts/ one file at a time rather than as a directory digest, so the
+# refusal can name which file is stale (#692).
 sandbox_manifest() {
     local out="" f
-    for f in docker-compose.yml Caddyfile; do
+    for f in docker-compose.yml Caddyfile $(cd "$SANDBOX" && find scripts -type f \
+            | LC_ALL=C sort); do
         out="$out$f:$(sha256sum <"$SANDBOX/$f" | cut -d' ' -f1) "
     done
     printf '%s' "$out"
@@ -161,7 +164,7 @@ STUB_KNOBS="STUB_DB_RUNNING STUB_RUNNING_SERVICES
             STUB_PULL_FAIL STUB_PREFLIGHT_EXIT STUB_LABEL
             STUB_IMAGES_LOCAL STUB_HAS_USERS STUB_DOCKER_ROOT
             STUB_HEALTH_VERSION STUB_PUBLIC_IP STUB_RESOLVES_TO
-            STUB_DF_FREE_KB STUB_DF_SPLIT
+            STUB_DF_FREE_KB STUB_DF_SPLIT STUB_FOREIGN
             STUB_SSH_FAIL STUB_RSYNC_FAIL STUB_RSYNC_FAIL_ON
             STUB_S3_FAIL_ON STUB_S3_LISTING STUB_PSQL_FAIL_ON STUB_NO_CADDY
             STUB_NO_CELERY

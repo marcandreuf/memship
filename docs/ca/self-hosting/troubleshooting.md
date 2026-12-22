@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: cc2fe85a76e9 -->
+<!-- source-hash: 9dabde581eb3 -->
 
 # Resolució de problemes
 
@@ -86,6 +86,10 @@ correcte: llegeix la base de dades amb `./scripts/db-backup.sh`, no amb `ls`.
 Si actualitzes des d'una versió en què el backend s'executava com a root, mira la nota a
 [Actualitzar](upgrading.md).
 
+Això és l'arrel de dades i l'uid amb què s'executa el backend. Que `tar` es negui a escriure durant
+el refresc d'una actualització és un problema diferent amb una causa diferent, mira
+[Actualitzar](#actualitzar) més avall.
+
 ### Una migració s'ha negat a executar-se i l'API no arrenca
 
 Després d'una actualització, `verify-deployment.sh` falla i l'API no respon mai.
@@ -164,6 +168,55 @@ sudo ss -ltnp | grep -E ':(80|443)\b'
 Atura-la, o defineix `HTTP_PORT` / `HTTPS_PORT` al `.env` i torna a crear els contenidors. Tingues
 en compte que l'HTTPS automàtic necessita el port 80 accessible des d'internet: Let's Encrypt
 valida per HTTP-01.
+
+## Actualitzar
+
+### `tar: ... Cannot utime: Operation not permitted` / `tar: ... Cannot open: File exists`
+
+Centenars de línies iguals, una per camí, barrejades amb `Cannot change mode to rwxr-xr-x` i
+`Cannot open: Permission denied`, i al final `tar: Exiting with failure status due to previous
+errors` amb un estat de sortida 2.
+
+L'ordre de refresc que obre el [procediment d'actualització](upgrading.md#procediment-dactualització)
+l'està executant un compte que no és el propietari del directori d'instal·lació. Una instal·lació
+feta segons la guia deixa aquest directori en mans de l'usuari de desplegament, i el compte amb
+sudo amb què entres al servidor és un altre. `tar` escriu els camins que pot, rebutja els que no, i
+deixa el directori refrescat a mitges. Quin compte n'és el propietari:
+
+```bash
+stat -c '%U' /srv/openmemship/app
+```
+
+**`sudo curl ... | tar` no canvia res.** `curl` no és qui escriu al directori d'instal·lació: és
+`tar`, a l'altre extrem de la canonada, i conserva l'uid del shell que l'ha engegat. El mur
+d'errors és idèntic.
+
+La manera de sortir-se'n és passar a ser el compte propietari i repetir el refresc:
+
+```bash
+su - deploy                        # o bé: sudo -iu deploy
+```
+
+Si no hi ha manera d'entrar amb aquest compte, posa el `sudo` allà on realment s'escriu i torna els
+fitxers al seu propietari després:
+
+```bash
+MEMSHIP_VERSION=3.7.0
+MEMSHIP_APP=/srv/openmemship/app
+
+curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
+  | sudo tar -xz -C "$MEMSHIP_APP" --strip-components=1
+sudo chown -R deploy:deploy "$MEMSHIP_APP"
+```
+
+El `chown` no és opcional. Sense ell el directori d'instal·lació queda en mans de root, i l'usuari
+de desplegament no pot escriure `.env` ni executar l'actualització següent.
+
+En tots dos casos, completa el refresc **abans** d'`./scripts/upgrade.sh`. Un directori refrescat a
+mitges pot tenir un `docker-compose.yml` nou al costat dels `scripts/` de la versió anterior, i la
+comprovació dels fitxers de desplegament del pas 6 del procediment d'actualització anomena cada
+fitxer que troba així: compara `docker-compose.yml`, el `Caddyfile` i tots els fitxers de
+`scripts/` per checksum.
 
 ## Està en marxa però no hi puc accedir
 

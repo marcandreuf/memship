@@ -24,10 +24,12 @@
 # for a deployment that maintains those files itself.
 #
 # Everything this checks, it checks before anything on the instance is replaced,
-# and each refusal names the state it found: the version going backwards, the
-# settings .env is missing, the free disk against what is wanted, the deployment
-# files' checksums, and what the release's own migrations say about the data.
-# --skip-disk-check is the escape hatch for a host whose storage df misreports.
+# and each refusal names the state it found: whether this directory is this
+# account's to write at all, the version going backwards, the settings .env is
+# missing, the free disk against what is wanted, the deployment files'
+# checksums, and what the release's own migrations say about the data.
+# --skip-disk-check is the escape hatch for a host whose storage df misreports,
+# and --skip-owner-check for a deployment with deliberately mixed ownership.
 #
 # Keep DATA_ROOT OUTSIDE this directory. Deployments deliver files here by
 # copying over the top of it, and persistent data must never sit in the path
@@ -38,19 +40,21 @@ set -euo pipefail
 ALLOW_DOWNGRADE=0
 SKIP_FILE_CHECK=0
 SKIP_DISK_CHECK=0
+SKIP_OWNER_CHECK=0
 VERSION=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --allow-downgrade) ALLOW_DOWNGRADE=1; shift ;;
         --skip-file-check) SKIP_FILE_CHECK=1; shift ;;
         --skip-disk-check) SKIP_DISK_CHECK=1; shift ;;
+        --skip-owner-check) SKIP_OWNER_CHECK=1; shift ;;
         -*) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
         *)  VERSION="$1"; shift ;;
     esac
 done
 [ -n "$VERSION" ] || {
     printf 'usage: upgrade.sh <version> [--allow-downgrade] [--skip-file-check]\n' >&2
-    printf '                           [--skip-disk-check]\n' >&2
+    printf '                           [--skip-disk-check] [--skip-owner-check]\n' >&2
     exit 2
 }
 VERSION="${VERSION#v}"
@@ -59,6 +63,90 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 step() { printf '\n==> %s\n' "$*"; }
+
+env_value() {
+    [ -f .env ] || return 0
+    grep -E "^$1=" .env | tail -1 | cut -d= -f2- || true
+}
+
+# The data root, resolved the way db-backup.sh resolves it — environment first,
+# then .env, then ./data — because the dump the disk check sizes for lands
+# wherever that script puts it. Resolved here, before the first check, because
+# the ownership preflight below has to know which subtree is deliberately not
+# ours: Postgres chowns its data directory to the container's own uid, so a
+# deployment that took the default ./data holds foreign-owned files by design.
+DATA_ROOT="${DATA_ROOT:-$(env_value MEMSHIP_DATA_ROOT)}"
+DATA_ROOT="${DATA_ROOT:-$REPO_ROOT/data}"
+case "$DATA_ROOT" in
+    /*) ;;
+    *) DATA_ROOT="$REPO_ROOT/${DATA_ROOT#./}" ;;
+esac
+
+# ------------------------------------------- is this directory ours to write
+#
+# First, before any other check, because it is the condition that decides
+# whether step one of the documented upgrade even worked — and that step runs
+# before this script does. The refresh is a pasted `curl … | tar -xz -C .`, and
+# tar does not stop at the first path it cannot write: it writes the subtrees
+# the caller owns, skips the rest, reports each one, and exits 2. What it leaves
+# is a directory holding files from two releases at once, and nothing further
+# down can see the whole of it — the deployment-file comparison names the files
+# it knows about, and verify-deployment.sh asks the API for IMAGE_TAG, which is
+# right either way.
+#
+# The whole tree, not `[ -w "$REPO_ROOT" ]`. A mixed tree has a writable top
+# directory and unwritable subtrees, which is exactly the shape that produces a
+# partial extract, so the top-level test passes on the only case worth
+# catching. The idiom is install.sh's, which detects foreign-owned files under
+# storage/ the same way.
+#
+# Root is refused rather than exempted. Root can write all of it, so the extract
+# succeeds and leaves root-owned files behind, and the *next* upgrade — run as
+# the account that owns the deployment, as every other one was — is the one that
+# half-applies. Succeeding here is how that gets built.
+#
+# Owner and path come out of one probe, which stops at the first file that is
+# not ours. -printf is GNU find's, which this script already relies on to size
+# the pre-upgrade dump.
+foreign_owned() {
+    find "$REPO_ROOT" -path "$DATA_ROOT" -prune \
+        -o ! -user "$(id -u)" -printf '%u %p\n' -quit 2>/dev/null || true
+}
+
+if [ "$SKIP_OWNER_CHECK" -eq 0 ]; then
+    step "Checking $REPO_ROOT is this account's to write"
+
+    ME="$(id -un 2>/dev/null || id -u)"
+    FOREIGN="$(foreign_owned)"
+
+    if [ -n "$FOREIGN" ]; then
+        OWNER="${FOREIGN%% *}"
+        FOREIGN_PATH="${FOREIGN#* }"
+        printf '\nUpgrade stopped: %s is not this account'"'"'s to write.\n\n' "$REPO_ROOT" >&2
+        printf '  %s is owned by '"'"'%s'"'"', and you are '"'"'%s'"'"'.\n\n' \
+            "$FOREIGN_PATH" "$OWNER" "$ME" >&2
+        printf '  Refreshing this directory from a release extracts over the whole\n' >&2
+        printf '  of it. tar writes what it can, skips what it cannot, and exits 2 in\n' >&2
+        printf '  a wall of errors, leaving a tree carrying files from two releases at\n' >&2
+        printf '  once — with every surface still reporting a healthy instance.\n\n' >&2
+        if [ "$(id -u)" -eq 0 ]; then
+            printf '  Running this as root is refused for the same reason it looks like\n' >&2
+            printf '  it would work: root writes all of it, and leaves root-owned files\n' >&2
+            printf '  behind that '"'"'%s'"'"' cannot refresh next time.\n\n' "$OWNER" >&2
+        fi
+        printf '  Run it as the account that owns the deployment:\n\n' >&2
+        printf '    su - %s\n' "$OWNER" >&2
+        printf '    cd %s && ./scripts/upgrade.sh %s\n\n' "$REPO_ROOT" "$VERSION" >&2
+        printf '  sudo in front of the curl does not help. tar is what writes here,\n' >&2
+        printf '  it runs as you, and every file it extracts keeps your uid.\n\n' >&2
+        printf '  Nothing has been changed and the instance is still serving what it\n' >&2
+        printf '  was.\n\n' >&2
+        printf '  If this deployment mixes ownership deliberately, pass\n' >&2
+        printf '  --skip-owner-check.\n' >&2
+        exit 1
+    fi
+    printf '  owned by %s throughout\n' "$ME"
+fi
 
 current_tag() {
     [ -f .env ] || return 0
@@ -99,21 +187,6 @@ RUNNING=0
 if [ -f .env ] && [ -n "$(docker compose ps --quiet db 2>/dev/null)" ]; then
     RUNNING=1
 fi
-
-env_value() {
-    [ -f .env ] || return 0
-    grep -E "^$1=" .env | tail -1 | cut -d= -f2- || true
-}
-
-# The data root, resolved the way db-backup.sh resolves it — environment first,
-# then .env, then ./data — because the dump this sizes for lands wherever that
-# script puts it.
-DATA_ROOT="${DATA_ROOT:-$(env_value MEMSHIP_DATA_ROOT)}"
-DATA_ROOT="${DATA_ROOT:-$REPO_ROOT/data}"
-case "$DATA_ROOT" in
-    /*) ;;
-    *) DATA_ROOT="$REPO_ROOT/${DATA_ROOT#./}" ;;
-esac
 
 # ------------------------------------------------ settings this release expects
 #
@@ -391,11 +464,11 @@ printf '  pulled\n'
 
 # Part of a release ships here beside the images rather than inside them:
 # docker-compose.yml and the Caddyfile are read from this directory every time
-# the stack comes up. Applying a version without refreshing them first — step one
-# of the documented procedure — leaves the new backend running behind the old
-# proxy configuration, and nothing downstream can tell: verify-deployment.sh asks
-# the API its version, which comes from IMAGE_TAG, so a half-upgrade reports
-# success just as loudly as a whole one.
+# the stack comes up, and scripts/ is what the operator and cron run. Applying a
+# version without refreshing them first — step one of the documented procedure —
+# leaves the new backend running behind the old proxy configuration, and nothing
+# downstream can tell: verify-deployment.sh asks the API its version, which comes
+# from IMAGE_TAG, so a half-upgrade reports success just as loudly as a whole one.
 #
 # What the release expects those files to be travels in the image, as a label
 # written when it was built, and is read back out of the copy just pulled. So
@@ -413,10 +486,18 @@ printf '  pulled\n'
 # deployment assets are identical — the common case, and it must not need the
 # escape hatch. A release built before the label existed carries nothing to
 # compare against, and is reported and allowed rather than refused, so older
-# releases stay installable. And scripts/ ships beside the images too but is
-# deliberately not checked: this script lives there, so it would be judging its
-# own freshness, and a stale script is not the thing that silently breaks an
-# instance. A stale proxy configuration is.
+# releases stay installable. And scripts/ is in the manifest one file at a time,
+# this script included, so this does judge its own freshness (#692) — which is
+# the point rather than a flaw. POST-INSTALL.md has the operator run
+# ./scripts/push-backup.sh from cron out of this directory, so a refresh that
+# half-applied leaves the backup path running at a different release from the
+# stack it is backing up, indefinitely, with every surface reporting health. A
+# directory digest would be cheaper to build and could only say that scripts/
+# differs; naming the file is the part of this that saves an afternoon.
+#
+# What it cannot do is catch the refresh that left *this* copy stale, because
+# this copy is the one running: that lands on the next upgrade, which is why the
+# ownership preflight above exists ahead of it.
 DEPLOYMENT_LABEL="org.memship.deployment-files"
 
 STALE=""
@@ -473,12 +554,12 @@ if [ "$SKIP_FILE_CHECK" -eq 0 ] && is_release "$VERSION" && [ -n "$API_IMAGE_REF
             [ -z "$STALE" ]   || printf '  stale:%s\n' "$STALE" >&2
             [ -z "$MISSING" ] || printf '  missing:%s\n' "$MISSING" >&2
             printf '\n  Part of a release ships here beside the images — this Compose\n' >&2
-            printf '  file and the Caddyfile — and the stack reads them from this\n' >&2
-            printf '  directory every time it comes up. Applying %s over the top of\n' "$VERSION" >&2
-            printf '  the previous release'"'"'s copies leaves the new backend running\n' >&2
-            printf '  behind the old proxy configuration, and the verification at the\n' >&2
-            printf '  end cannot see it: the API reports IMAGE_TAG, which would be\n' >&2
-            printf '  right either way.\n\n' >&2
+            printf '  file, the Caddyfile and scripts/ — and they are read from this\n' >&2
+            printf '  directory every time the stack comes up and every time cron runs\n' >&2
+            printf '  a backup. Applying %s over the top of the previous release'"'"'s\n' "$VERSION" >&2
+            printf '  copies leaves the new backend running behind the old proxy\n' >&2
+            printf '  configuration, and the verification at the end cannot see it: the\n' >&2
+            printf '  API reports IMAGE_TAG, which would be right either way.\n\n' >&2
             printf '  Refresh this directory from the release, then run this again:\n\n' >&2
             printf '    curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v%s.tar.gz" \\\n' "$VERSION" >&2
             printf '      | tar -xz -C %s --strip-components=1\n\n' "$REPO_ROOT" >&2

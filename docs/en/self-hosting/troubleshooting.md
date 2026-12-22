@@ -80,6 +80,10 @@ the database with `./scripts/db-backup.sh`, not with `ls`.
 If you are upgrading from a release where the backend ran as root, see the note in
 [Upgrading](upgrading.md).
 
+This is the data root and the uid the backend runs as. `tar` refusing to write during an upgrade
+refresh is a different problem with a different cause, see
+[Upgrading](#upgrading) below.
+
 ### A migration refused to run and the API will not start
 
 After an upgrade, `verify-deployment.sh` fails and the API never answers. `docker compose ps`
@@ -153,6 +157,54 @@ sudo ss -ltnp | grep -E ':(80|443)\b'
 
 Stop it, or set `HTTP_PORT` / `HTTPS_PORT` in `.env` and recreate. Note that automatic HTTPS needs
 port 80 reachable from the internet, Let's Encrypt validates over HTTP-01.
+
+## Upgrading
+
+### `tar: ... Cannot utime: Operation not permitted` / `tar: ... Cannot open: File exists`
+
+Hundreds of lines of them, one per path, mixed with `Cannot change mode to rwxr-xr-x` and
+`Cannot open: Permission denied`, ending in `tar: Exiting with failure status due to previous
+errors` and an exit status of 2.
+
+The refresh command at the top of the [upgrade procedure](upgrading.md#upgrade-procedure) is being
+run by an account that does not own the install directory. An install that followed the guide gives
+that directory to the deploy user, and the sudo-capable account you log in with is a different one.
+`tar` writes the paths it can, refuses the ones it cannot, and leaves the directory refreshed part
+of the way. Which account owns it:
+
+```bash
+stat -c '%U' /srv/openmemship/app
+```
+
+**`sudo curl ... | tar` changes nothing.** `curl` is not what writes into the install directory,
+`tar` is, at the other end of the pipe, and it keeps the uid of the shell that started it. The
+error wall is identical.
+
+The recovery is to become the owning account and run the refresh again:
+
+```bash
+su - deploy                        # or: sudo -iu deploy
+```
+
+If that account cannot be logged into, put `sudo` where the writing actually happens and hand the
+files back afterwards:
+
+```bash
+MEMSHIP_VERSION=3.7.0
+MEMSHIP_APP=/srv/openmemship/app
+
+curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
+  | sudo tar -xz -C "$MEMSHIP_APP" --strip-components=1
+sudo chown -R deploy:deploy "$MEMSHIP_APP"
+```
+
+The `chown` is not optional. Without it the install directory is left root-owned, and the deploy
+user cannot write `.env` or run the next upgrade at all.
+
+Either way, run the refresh to completion **before** `./scripts/upgrade.sh`. A part-refreshed
+directory can hold a new `docker-compose.yml` beside the previous release's `scripts/`, and the
+deployment-file check in step 6 of the upgrade procedure names each file it finds that way: it
+compares `docker-compose.yml`, the `Caddyfile` and every file in `scripts/` by checksum.
 
 ## It is running but I cannot reach it
 

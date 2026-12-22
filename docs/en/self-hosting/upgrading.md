@@ -28,18 +28,43 @@ curl -s http://127.0.0.1:8003/api/v1/health
 **Review the release notes** for the target version first, breaking changes and new required
 settings are called out there, on the [releases page](https://github.com/marcandreuf/memship/releases).
 
-Then two commands. Refresh the deployment files, then apply the version:
+**Now become the user that owns the install directory, nothing below needs root.** A documented
+install gives that directory to the deploy user, `sudo install -d -o deploy -g deploy`, and the
+sudo-capable account you log in with is a different one that cannot write into it. The first
+command below writes into that directory. If you do not remember which account owns it, the
+directory itself says so:
+
+```bash
+MEMSHIP_APP=/srv/openmemship/app   # wherever your install lives
+
+stat -c '%U' "$MEMSHIP_APP"        # deploy, on an install that followed the guide
+su - deploy                        # or: sudo -iu deploy
+```
+
+> **Putting `sudo` in front of `curl` does not help.** `curl` is not what writes into the install
+> directory, it writes into the pipe. `tar` is what writes, at the other end, and it keeps the uid
+> of the shell that started it. Elevating the wrong half of the pipeline produces the same wall of
+> `tar: ... Operation not permitted`, see [Troubleshooting](troubleshooting.md#upgrading).
+
+`su -` starts a fresh login shell, so set the variables on the other side of it. Then two commands,
+chained. Refresh the deployment files, then apply the version:
 
 ```bash
 MEMSHIP_VERSION=3.7.0
 MEMSHIP_APP=/srv/openmemship/app          # wherever your install lives
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C "$MEMSHIP_APP" --strip-components=1
-
-cd "$MEMSHIP_APP"
-./scripts/upgrade.sh "$MEMSHIP_VERSION"
+  | tar -xz -C "$MEMSHIP_APP" --strip-components=1 \
+  && cd "$MEMSHIP_APP" \
+  && ./scripts/upgrade.sh "$MEMSHIP_VERSION"
 ```
+
+**Why the `&&`.** A pipeline reports the exit status of its last command, which here is `tar`, so a
+refresh that could not write exits non-zero and the chain stops before `upgrade.sh`. On separate
+lines the two are independent, and a pasted block applies the version over a directory refreshed
+only as far as `tar` got. Step 6 below compares `docker-compose.yml`, the `Caddyfile` and every
+file in `scripts/`, which is everything a release ships here, so it catches a refresh that never
+ran and a refresh that stopped part way through those files.
 
 **Why the first command.** Part of a release ships alongside the images rather than inside
 them, `docker-compose.yml`, the `Caddyfile`, `scripts/`. Bumping `IMAGE_TAG` alone leaves an
@@ -52,20 +77,34 @@ directory, a `curl | tar` pasted on its own, without the `cd`, unpacks a release
 happen to be standing and says nothing. Note also that unpacking *adds and replaces*; it never
 deletes, so a file a release removed stays behind until you remove it.
 
-**You do not have to remember this step.** `upgrade.sh` checks it, see step 5 below.
+**You do not have to remember this step.** `upgrade.sh` checks it, see steps 1 and 6 below.
 
-**What the second one does**, in order, stopping if any step fails. Steps 1 to 7 all run **before
+**What the second one does**, in order, stopping if any step fails. Steps 1 to 8 all run **before
 anything on the instance is replaced**, so any of them stopping leaves the version you were on still
 serving, and each refusal names the state it found:
 
-1. **Refuses to go backwards.** Re-pinning `IMAGE_TAG` moves the images back but not the schema,
+1. **Refuses an install directory this account cannot write.** This runs first, before
+   everything else, because it is the condition that decides whether the first command above
+   could have worked at all. It walks the whole directory rather than testing the top of it, and
+   stops at the first file owned by another account, naming that file, its owner, the account you
+   are running as, and the `su -` that fixes it. A directory whose top level you can write over
+   subtrees you cannot is exactly the tree that makes `tar` write part of a release and skip the
+   rest, so testing the directory itself would pass on the one case worth catching.
+
+   Running as root is refused for the opposite reason. Root writes all of it, so the refresh
+   succeeds and leaves root-owned files behind that the deploy user cannot refresh next time,
+   which moves the half-applied refresh onto the following upgrade instead of this one.
+
+   `--skip-owner-check` proceeds anyway, for a deployment whose mixed ownership is deliberate.
+
+2. **Refuses to go backwards.** Re-pinning `IMAGE_TAG` moves the images back but not the schema,
    so an older release meets a database it does not understand. Restore the snapshot taken before
    you upgraded instead, see [Rolling back](#rolling-back). If you know the release you are
    leaving carried no migration, or you have already restored the database, `--allow-downgrade`
    proceeds. Compared only between two release versions: an RC or a `latest` install has no
    ordering to reason about, so it is left alone rather than guessed at.
 
-2. **Checks `.env` carries what the release expects.** It compares the settings in your `.env`
+3. **Checks `.env` carries what the release expects.** It compares the settings in your `.env`
    against the ones this release's installer writes into a `.env` it creates. A `.env` written by
    the same release has all of them, so on a current instance this says nothing; on an older one it
    names what has been added since, which is the release-notes paragraph you might not have read.
@@ -75,7 +114,7 @@ serving, and each refusal names the state it found:
    accepted, dropped, and the stack would come up on whatever `latest` points at. Add the line and
    run it again.
 
-3. **Checks there is room on disk** for the images it is about to fetch and for the snapshot it is
+4. **Checks there is room on disk** for the images it is about to fetch and for the snapshot it is
    about to write, before it does either. An upgrade that runs out of space part-way is worse than
    one that declines: the database and the proxy are writing to the same disk the pull is filling.
 
@@ -90,15 +129,21 @@ serving, and each refusal names the state it found:
    `--skip-disk-check` proceeds anyway, for a host whose storage `df` misreports, a network
    filesystem, or thin provisioning underneath.
 
-4. **Fetches the release's images.** Every one of them, before anything on the instance is
+5. **Fetches the release's images.** Every one of them, before anything on the instance is
    touched, so a version that does not exist, or a release whose images did not all publish,
    is an upgrade that declines while the old one keeps serving. Nothing is replaced and no
    snapshot is written yet, so this costs nothing when it stops.
 
-5. **Confirms the deployment files here are the release's.** It compares `docker-compose.yml`
-   and the `Caddyfile` in the install directory, by checksum, against what the release expects
-   them to be, and stops if they differ, which is what an upgrade whose first command was
-   skipped looks like. This runs before the snapshot, so a missed refresh costs nothing.
+6. **Confirms the deployment files here are the release's.** It compares `docker-compose.yml`,
+   the `Caddyfile` and every file in `scripts/`, by checksum, against what the release expects
+   them to be, and stops if they differ, naming each one, which is what an upgrade whose first
+   command was skipped looks like. This runs before the snapshot, so a missed refresh costs
+   nothing.
+
+   `scripts/` is in that comparison because it is read long after the upgrade: cron runs
+   `./scripts/push-backup.sh` out of this directory, so a stale copy backs up the instance at a
+   different release from the one serving it, for as long as nobody looks. A refusal naming a
+   file under `scripts/` is that, not a problem with the stack.
 
    The expected checksums travel **in the image**, written as a label when it was built, and are
    read out of the copy just pulled. Reading them needs the registry and nothing else, which the
@@ -113,27 +158,27 @@ serving, and each refusal names the state it found:
    If you maintain these files yourself (a deployment that keeps a customised Compose file,
    say), `--skip-file-check` proceeds without comparing them.
 
-6. **Backs up the database** with `scripts/db-backup.sh`. A release carrying a schema migration
+7. **Backs up the database** with `scripts/db-backup.sh`. A release carrying a schema migration
    cannot be rolled back by re-pinning `IMAGE_TAG`, the images go back, the migrated schema
    does not, so this dump is the only way out of a bad upgrade. If it fails, the upgrade does
    not happen. On a first install there is no database yet and it says so instead.
 
-7. **Runs the release's own checks against the database** the old version is still serving. A
+8. **Runs the release's own checks against the database** the old version is still serving. A
    migration that would refuse (see below) says so now, while the instance is still up, and
    nothing is changed. A pass means no migration's declared data precondition is violated, not
    that the upgrade cannot fail for other reasons.
 
-8. **Applies the version** through `scripts/install.sh --tag "$MEMSHIP_VERSION"`, which writes
+9. **Applies the version** through `scripts/install.sh --tag "$MEMSHIP_VERSION"`, which writes
    `IMAGE_TAG`, pulls, and recreates the stack. It never overwrites an existing `.env`. It also
    force-recreates Caddy, which matters: the `Caddyfile` is bind-mounted, so changing its
    contents gives `docker compose up -d` no reason to recreate the container, and it would
    otherwise keep serving the old configuration.
 
-9. **Verifies the result** with `scripts/verify-deployment.sh`, which waits for the API, checks
-   that it reports the version you just deployed, and pings the Celery worker. `docker compose
-   up -d` returning says only that containers were created, migrations run before the API
-   serves, so a failed one looks like an API that never answers rather than a container that
-   died.
+10. **Verifies the result** with `scripts/verify-deployment.sh`, which waits for the API, checks
+    that it reports the version you just deployed, and pings the Celery worker. `docker compose
+    up -d` returning says only that containers were created, migrations run before the API
+    serves, so a failed one looks like an API that never answers rather than a container that
+    died.
 
 This is the same command the deploy workflow runs over SSH, deliberately: what is automated and
 what an operator types should not drift apart.

@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: cc2fe85a76e9 -->
+<!-- source-hash: 9dabde581eb3 -->
 
 # Resolución de problemas
 
@@ -86,6 +86,10 @@ correcto: la base de datos se lee con `./scripts/db-backup.sh`, no con `ls`.
 Si actualizas desde una versión en la que el backend se ejecutaba como root, mira la nota de
 [Actualización](upgrading.md).
 
+Esto es el directorio de datos y el uid con el que corre el backend. Que `tar` se niegue a escribir
+durante el refresco de una actualización es otro problema con otra causa, ver
+[Actualizar](#actualizar) más abajo.
+
 ### Una migración se negó a ejecutarse y la API no arranca
 
 Después de una actualización, `verify-deployment.sh` falla y la API no responde nunca.
@@ -162,6 +166,55 @@ sudo ss -ltnp | grep -E ':(80|443)\b'
 Detenla, o define `HTTP_PORT` / `HTTPS_PORT` en `.env` y vuelve a crear los contenedores. Ten en
 cuenta que el HTTPS automático necesita el puerto 80 accesible desde internet: Let's Encrypt valida
 por HTTP-01.
+
+## Actualizar
+
+### `tar: ... Cannot utime: Operation not permitted` / `tar: ... Cannot open: File exists`
+
+Cientos de líneas iguales, una por ruta, mezcladas con `Cannot change mode to rwxr-xr-x` y
+`Cannot open: Permission denied`, y al final `tar: Exiting with failure status due to previous
+errors` con un estado de salida 2.
+
+La orden de refresco que abre el [procedimiento de actualización](upgrading.md#procedimiento-de-actualización)
+la está ejecutando una cuenta que no es la dueña del directorio de instalación. Una instalación
+hecha según la guía entrega ese directorio al usuario de despliegue, y la cuenta con sudo con la
+que entras al servidor es otra distinta. `tar` escribe las rutas que puede, rechaza las que no, y
+deja el directorio refrescado a medias. Qué cuenta es la dueña:
+
+```bash
+stat -c '%U' /srv/openmemship/app
+```
+
+**`sudo curl ... | tar` no cambia nada.** `curl` no es quien escribe en el directorio de
+instalación: es `tar`, al otro extremo de la tubería, y conserva el uid del shell que lo ha
+lanzado. El muro de errores es idéntico.
+
+Lo que lo arregla es convertirse en la cuenta dueña y repetir el refresco:
+
+```bash
+su - deploy                        # o bien: sudo -iu deploy
+```
+
+Si no hay forma de entrar con esa cuenta, pon el `sudo` donde de verdad se escribe y devuelve los
+archivos a su dueño después:
+
+```bash
+MEMSHIP_VERSION=3.7.0
+MEMSHIP_APP=/srv/openmemship/app
+
+curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
+  | sudo tar -xz -C "$MEMSHIP_APP" --strip-components=1
+sudo chown -R deploy:deploy "$MEMSHIP_APP"
+```
+
+El `chown` no es opcional. Sin él el directorio de instalación queda en manos de root, y el usuario
+de despliegue no puede escribir `.env` ni ejecutar la siguiente actualización.
+
+En cualquiera de los dos casos, completa el refresco **antes** de `./scripts/upgrade.sh`. Un
+directorio refrescado a medias puede tener un `docker-compose.yml` nuevo junto a los `scripts/` de
+la release anterior, y la comprobación de archivos de despliegue del paso 6 del procedimiento de
+actualización nombra cada archivo que encuentra así: compara `docker-compose.yml`, el `Caddyfile` y
+todos los archivos de `scripts/` por suma de comprobación.
 
 ## Está en marcha pero no consigo acceder
 
