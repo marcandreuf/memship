@@ -105,12 +105,29 @@ jobs:
         run: |
           # Part of a release ships beside the images rather than inside them,
           # and an upgrade that does not refresh those files leaves a new
-          # backend behind an old proxy configuration. `scripts/upgrade.sh`
-          # compares what is on the deployment against this label, so the
-          # statement of what a release expects travels with the release and
-          # needs nothing but the registry to read. Built from the same
-          # checkout the images are built from, so it cannot disagree with them.
-          DEPLOYMENT_FILES="$(for f in docker-compose.yml Caddyfile; do
+          # backend behind an old proxy configuration, or cron running the
+          # previous release's push-backup.sh. `scripts/upgrade.sh` compares
+          # what is on the deployment against this label, so the statement of
+          # what a release expects travels with the release and needs nothing
+          # but the registry to read. Built from the same checkout the images
+          # are built from, so it cannot disagree with them.
+          #
+          # scripts/ goes in one file at a time rather than as a directory
+          # digest (#692): the refusal's job is to name which file is stale.
+          # Sorted, so the same tree always produces the same label.
+          #
+          # The reader splits this on whitespace and then on ':', so a path
+          # containing either is unparseable there and would turn every upgrade
+          # into a refusal naming files that do not exist. Fail the build here
+          # instead, where whoever added the file is still looking.
+          DEPLOYMENT_PATHS="$(printf '%s\n' docker-compose.yml Caddyfile \
+            && find scripts -type f | LC_ALL=C sort)"
+          if printf '%s\n' "$DEPLOYMENT_PATHS" | grep -qE '[[:space:]:]'; then
+            printf 'deployment manifest: a path contains whitespace or a colon:\n' >&2
+            printf '%s\n' "$DEPLOYMENT_PATHS" | grep -E '[[:space:]:]' >&2
+            exit 1
+          fi
+          DEPLOYMENT_FILES="$(for f in $DEPLOYMENT_PATHS; do
             printf '%s:%s ' "$f" "$(sha256sum <"$f" | cut -d' ' -f1)"
           done)"
           cd backend

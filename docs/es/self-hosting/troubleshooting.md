@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: 6b2406ebf082 -->
+<!-- source-hash: 9dabde581eb3 -->
 
 # Resolución de problemas
 
@@ -212,8 +212,9 @@ de despliegue no puede escribir `.env` ni ejecutar la siguiente actualización.
 
 En cualquiera de los dos casos, completa el refresco **antes** de `./scripts/upgrade.sh`. Un
 directorio refrescado a medias puede tener un `docker-compose.yml` nuevo junto a los `scripts/` de
-la release anterior, y la comprobación de archivos de despliegue del paso 5 del procedimiento de
-actualización solo compara `docker-compose.yml` y el `Caddyfile`.
+la release anterior, y la comprobación de archivos de despliegue del paso 6 del procedimiento de
+actualización nombra cada archivo que encuentra así: compara `docker-compose.yml`, el `Caddyfile` y
+todos los archivos de `scripts/` por suma de comprobación.
 
 ## Está en marcha pero no consigo acceder
 

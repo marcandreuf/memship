@@ -365,6 +365,7 @@ publishing a second. See "Email is a separate domain decision" in
 | | |
 |---|---|
 | Deployment | \`$REPO_ROOT\` |
+| Owned by | \`$USER\` — refresh it and upgrade as this account, never as root |
 | Secrets | \`$ENV_FILE\` (mode 600) |
 | Data root | \`$DATA_ROOT\` |
 | Address | \`${SITE:-http://localhost}\` |
