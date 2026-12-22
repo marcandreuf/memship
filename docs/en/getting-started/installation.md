@@ -91,10 +91,10 @@ install directory and needs to own it:
 MEMSHIP_VERSION=3.7.0
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C /srv/openmemship/app --strip-components=1
-cd /srv/openmemship/app
-./scripts/install.sh --data-root /srv/openmemship/data --domain memship.example.com \
-                     --tag "$MEMSHIP_VERSION"
+  | tar -xz -C /srv/openmemship/app --strip-components=1 \
+  && cd /srv/openmemship/app \
+  && ./scripts/install.sh --data-root /srv/openmemship/data --domain memship.example.com \
+                          --tag "$MEMSHIP_VERSION"
 ```
 
 The bootstrap script in your home directory has done its job now and can be deleted.
@@ -232,9 +232,9 @@ MEMSHIP_VERSION=3.7.0
 
 mkdir -p memship
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C memship --strip-components=1
-cd memship
-cp .env.example .env
+  | tar -xz -C memship --strip-components=1 \
+  && cd memship \
+  && cp .env.example .env
 ```
 
 Then set, at minimum:

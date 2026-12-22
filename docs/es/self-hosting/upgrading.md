@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/upgrading.md -->
-<!-- source-hash: eb790dabb3c0 -->
+<!-- source-hash: c60249e6805e -->
 
 # Actualizar
 
@@ -32,18 +32,44 @@ curl -s http://127.0.0.1:8003/api/v1/health
 los ajustes obligatorios nuevos se indican ahí, en la
 [página de releases](https://github.com/marcandreuf/memship/releases).
 
-Después, dos órdenes. Refresca los archivos de despliegue y luego aplica la versión:
+**Ahora conviértete en el usuario que es dueño del directorio de instalación; nada de lo que sigue
+necesita root.** Una instalación hecha según la guía entrega ese directorio al usuario de
+despliegue, `sudo install -d -o deploy -g deploy`, y la cuenta con sudo con la que entras al
+servidor es otra distinta que no puede escribir dentro. La primera orden de abajo escribe en ese
+directorio. Si no recuerdas qué cuenta es la dueña, el propio directorio lo dice:
+
+```bash
+MEMSHIP_APP=/srv/openmemship/app   # wherever your install lives
+
+stat -c '%U' "$MEMSHIP_APP"        # deploy, en una instalación hecha según la guía
+su - deploy                        # o bien: sudo -iu deploy
+```
+
+> **Poner `sudo` delante de `curl` no sirve de nada.** `curl` no es quien escribe en el directorio
+> de instalación: escribe en la tubería. Quien escribe es `tar`, al otro extremo, y conserva el uid
+> del shell que lo ha lanzado. Elevar la mitad equivocada de la tubería produce el mismo muro de
+> `tar: ... Operation not permitted`, ver
+> [Resolución de problemas](troubleshooting.md#actualizar).
+
+`su -` abre un shell de login nuevo, así que define las variables al otro lado. Después, dos
+órdenes encadenadas. Refresca los archivos de despliegue y luego aplica la versión:
 
 ```bash
 MEMSHIP_VERSION=3.7.0
 MEMSHIP_APP=/srv/openmemship/app          # wherever your install lives
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C "$MEMSHIP_APP" --strip-components=1
-
-cd "$MEMSHIP_APP"
-./scripts/upgrade.sh "$MEMSHIP_VERSION"
+  | tar -xz -C "$MEMSHIP_APP" --strip-components=1 \
+  && cd "$MEMSHIP_APP" \
+  && ./scripts/upgrade.sh "$MEMSHIP_VERSION"
 ```
+
+**Por qué el `&&`.** Una tubería devuelve el estado de salida de su última orden, que aquí es
+`tar`, así que un refresco que no ha podido escribir sale con un código distinto de cero y la
+cadena se detiene antes de `upgrade.sh`. En líneas separadas las dos órdenes son independientes, y
+un bloque pegado aplica la versión sobre un directorio refrescado solo hasta donde `tar` llegó. El
+paso 5 de más abajo compara `docker-compose.yml` y el `Caddyfile`, nada más, así que detecta un
+refresco que no se ha hecho, no cualquier refresco que se ha hecho a medias.
 
 **Por qué la primera orden.** Parte de una release se distribuye junto a las imágenes y no dentro
 de ellas: `docker-compose.yml`, el `Caddyfile`, `scripts/`. Subir solo `IMAGE_TAG` deja una
