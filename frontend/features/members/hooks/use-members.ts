@@ -12,6 +12,7 @@ import {
   listMembershipTypes,
   rejectMember,
   resendMemberVerification,
+  inviteMember,
   updateMember,
   updateMembershipType,
   deleteMembershipType,
@@ -104,6 +105,18 @@ export function useConfirmMemberEmail() {
 export function useResendMemberVerification() {
   return useMutation({
     mutationFn: (id: number) => resendMemberVerification(id),
+  });
+}
+
+export function useInviteMember() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => inviteMember(id),
+    // The member now has an account, so `has_account` on the detail query is
+    // stale and the notice must stop offering what it just did.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
   });
 }
 

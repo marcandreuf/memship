@@ -17,6 +17,7 @@ from app.core.pagination import paginate
 from app.db.session import get_db
 from app.domains.audit.models import AuditLog
 from app.domains.auth.models import User
+from app.domains.auth.schemas import InvitationIssued
 from app.domains.auth.service import confirm_email_without_token, resend_verification
 from app.domains.mailing.mailing_config import mailing_enabled
 from app.domains.organizations.service import org_locale
@@ -89,6 +90,7 @@ def _to_response(member: Member) -> MemberResponse:
         communication_preferences=member.communication_preferences,
         # None when the member has no login at all (admin-created), as against
         # False for one who has an account and has not confirmed the address.
+        has_account=member.user is not None,
         email_verified=(
             bool(member.user.email_verified) if member.user else None
         ),
@@ -414,6 +416,78 @@ def confirm_member_email(
     db.commit()
     db.refresh(member)
     return _to_response(member)
+
+
+@router.post(
+    "/{member_id}/invitation",
+    response_model=InvitationIssued,
+    status_code=status.HTTP_201_CREATED,
+)
+def invite_member(
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users.write")),
+):
+    """Offer an account to a member who has none (#700).
+
+    ``users.write`` rather than ``members.write``, for the reason
+    ``confirm-email`` and ``resend-verification`` above are gated the same way:
+    this creates a way into the instance, which is an account decision, not an
+    edit to the member's details.
+
+    The invitation always carries the member role and takes no role parameter,
+    so this control cannot be used to grant staff access; ``/users/invitations``
+    is where that is done, with the assignment-refusal guards attached.
+    """
+    from app.api.v1.endpoints.invitations import _issue_and_deliver
+    from app.domains.auth.invitations import (
+        AddressHasVerifiedAccount,
+        InvitationAlreadyPending,
+        MemberHasAccount,
+        MemberHasNoAddress,
+        invite_existing_member,
+    )
+
+    member = (
+        db.query(Member)
+        .options(joinedload(Member.person), joinedload(Member.user))
+        .filter(Member.id == member_id)
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found")
+
+    try:
+        invitation, token = invite_existing_member(db, member, caller=current_user)
+    except MemberHasAccount:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "member_has_account"},
+        )
+    except MemberHasNoAddress:
+        # 422 rather than 409: nothing conflicts, the member simply has no
+        # address to send to. The remedy is on the member, which is what the
+        # code lets the page say (#666).
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "member_has_no_address"},
+        )
+    except AddressHasVerifiedAccount as e:
+        # Somebody else's account already holds this address. Same code the
+        # invitations endpoint answers, so the UI maps one vocabulary.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "address_has_account", "email": str(e)},
+        )
+    except InvitationAlreadyPending:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "invitation_pending"},
+        )
+
+    result = _issue_and_deliver(db, invitation, token)
+    db.commit()
+    return result
 
 
 @router.post(

@@ -14,6 +14,7 @@ import { MemberDetailSection } from "@/features/members/components/member-detail
 import { MemberForm } from "@/features/members/components/member-form";
 import { MemberStatusActions } from "@/features/members/components/member-status-actions";
 import { UnconfirmedEmailNotice } from "@/features/members/components/unconfirmed-email-notice";
+import { NoAccountNotice } from "@/features/members/components/no-account-notice";
 import {
   useMember,
   useUpdateMember,
@@ -97,6 +98,8 @@ export default function MemberDetailPage({
       />
 
       <UnconfirmedEmailNotice member={member} canConfirm={canConfirmEmail} />
+
+      <NoAccountNotice member={member} canInvite={canConfirmEmail} />
 
       <InlineEditWrapper
         title={t("members.memberInfo")}
