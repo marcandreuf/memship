@@ -19,6 +19,7 @@ already share. Both decisions were taken once; a second copy of either is how
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -34,6 +35,9 @@ from app.domains.persons.service import (
     discard_unverified_account,
     set_primary_email_contact,
 )
+
+if TYPE_CHECKING:  # the runtime import stays inside the functions, below
+    from app.domains.members.models import Member
 
 # Neither existing TTL fits. An hour is for a live password-recovery attempt and
 # a day assumes the person is at the keyboard; an invitation is a scheduling
