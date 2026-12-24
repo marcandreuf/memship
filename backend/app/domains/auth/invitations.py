@@ -19,7 +19,9 @@ already share. Both decisions were taken once; a second copy of either is how
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.schema_types import normalize_email
@@ -28,11 +30,14 @@ from app.domains.audit.models import AuditLog
 from app.domains.auth.models import Invitation, Role, User, UserRoleAssignment
 from app.domains.auth.roles import AssignmentRefused, assignment_refusal
 from app.domains.auth.service import token_digest
-from app.domains.persons.models import Person
+from app.domains.persons.models import Party, Person
 from app.domains.persons.service import (
     discard_unverified_account,
     set_primary_email_contact,
 )
+
+if TYPE_CHECKING:  # the runtime import stays inside the functions, below
+    from app.domains.members.models import Member
 
 # Neither existing TTL fits. An hour is for a live password-recovery attempt and
 # a day assumes the person is at the keyboard; an invitation is a scheduling
@@ -186,15 +191,27 @@ def accept_invitation(
     if invitation is None:
         return None
 
-    person = Person(first_name=first_name, last_name=last_name)
-    db.add(person)
-    db.flush()
-    # Login and the mailing address start equal, with one writer between them,
-    # exactly as a self-registration does (#473).
-    set_primary_email_contact(db, person.party_id, invitation.email)
+    existing = _member_at_address(db, invitation.email)
+
+    if existing is None:
+        person = Person(first_name=first_name, last_name=last_name)
+        db.add(person)
+        db.flush()
+        # Login and the mailing address start equal, with one writer between
+        # them, exactly as a self-registration does (#473).
+        set_primary_email_contact(db, person.party_id, invitation.email)
+        party_id = person.party_id
+    else:
+        party_id = existing.party_id
+        # Decision 3 again, on the path where both names exist: the admin typed
+        # one from a membership form and the person is now telling us their own.
+        person = db.query(Person).filter(Person.party_id == party_id).first()
+        if person is not None:
+            person.first_name = first_name
+            person.last_name = last_name
 
     user = User(
-        party_id=person.party_id,
+        party_id=party_id,
         email=invitation.email,
         password_hash=hash_password(password),
         email_verified=True,
@@ -204,19 +221,54 @@ def accept_invitation(
 
     _grant_invited_role(db, user, invitation)
 
-    default_type = get_default_membership_type(db)
-    member = Member(
-        party_id=person.party_id,
-        membership_type_id=default_type.id if default_type else None,
-        member_number=allocate_member_number(db),
-        status="active",
-        status_changed_at=_now(),
-    )
-    db.add(member)
+    if existing is None:
+        default_type = get_default_membership_type(db)
+        member = Member(
+            party_id=party_id,
+            membership_type_id=default_type.id if default_type else None,
+            member_number=allocate_member_number(db),
+            status="active",
+            status_changed_at=_now(),
+        )
+        db.add(member)
+    elif existing.status == "pending":
+        # Decision 9 applied to a member who was already on the books: the
+        # approval queue is what the invitation skips. Only ``pending`` is that
+        # queue; suspended, cancelled and expired are decisions somebody took,
+        # and accepting an invitation is not an argument against any of them.
+        existing.status = "active"
+        existing.status_changed_at = _now()
 
     invitation.accepted_at = _now()
     db.flush()
     return user
+
+
+def _member_at_address(db: Session, email: str) -> "Member | None":
+    """The member the club already has at this address, if any.
+
+    An administrator can create a member with no account (`members/service.py`
+    takes an optional email and builds no ``User``), so ``issue_invitation``'s
+    collision guard, which queries ``users``, never sees them and the
+    invitation is issued. Without this lookup acceptance built a second
+    ``Person``, ``User`` and ``Member`` for somebody the club already had, with
+    a second member number, and left the receipts and mandates on the first
+    (#699).
+
+    Matched against ``party.email`` with ``lower()`` and nothing else, which is
+    deliberately the same comparison ``_refuse_address_held_by_another_party``
+    makes; that docstring explains why that exact comparison and no other. The
+    column is a trigger-maintained cache of the primary email contact, which is
+    where an accountless member's address lives.
+    """
+    from app.domains.members.models import Member
+
+    return (
+        db.query(Member)
+        .join(Party, Party.id == Member.party_id)
+        .filter(func.lower(Party.email) == email.lower())
+        .first()
+    )
 
 
 def _grant_invited_role(db: Session, user: User, invitation: Invitation) -> None:

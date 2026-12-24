@@ -20,6 +20,7 @@ from app.core.security.password import hash_password
 from app.domains.audit.models import AuditLog
 from app.domains.auth.models import Invitation, Role, User
 from app.domains.members.models import Member, MembershipType
+from app.domains.members.service import create_member
 from app.domains.organizations.models import OrganizationSettings
 from app.domains.persons.models import Party, Person
 
@@ -102,6 +103,18 @@ def _user(db, role="super_admin", email=None):
 
 def _role_id(db, slug):
     return db.query(Role).filter(Role.slug == slug).first().id
+
+
+def _member_of_the_new_account(db, email):
+    """The member reached from the account acceptance produced.
+
+    Deliberately not the party captured before the invitation: that one is
+    untouched whether or not a duplicate was made, so asserting against it
+    passes while the defect is present (#699).
+    """
+    user = db.query(User).filter(User.email == email).first()
+    assert user is not None
+    return db.query(Member).filter(Member.party_id == user.party_id).first()
 
 
 def _invite(client, caller, db, email, slug="member"):
@@ -529,6 +542,155 @@ class TestCollisionsWithAnExistingAccount:
         assert r.status_code == 201
         fresh = db.query(User).filter(User.email == "freed@examplee6e3b1.com").first()
         assert fresh.email_verified is True
+
+
+class TestAnInvitationToAMemberWhoAlreadyExists:
+    """#699. An administrator can create a member with no account at all, and
+    inviting that person is how they get one. The guard at ``issue_invitation``
+    only queries ``users``, so a member with no user row passes straight
+    through it, and acceptance used to build a whole second person.
+
+    The address is in the database either way; it just lives on the party's
+    contact rather than on a user.
+    """
+
+    def test_acceptance_attaches_to_the_existing_member_instead_of_making_a_second(
+        self, client, db
+    ):
+        boss = _user(db, "super_admin")
+        existing = create_member(
+            db, first_name="Onpaper", last_name="Member",
+            email="onpaper@examplee6e3b1.com",
+        )
+        db.flush()
+        party_id = existing.party_id
+        before = db.query(Member).count()
+
+        issued = _invite(client, boss, db, "onpaper@examplee6e3b1.com", "member")
+        token = _token_of(issued.json()["accept_url"])
+        r = client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "On", "last_name": "Paper", "password": "password123"},
+        )
+
+        assert r.status_code == 201
+        assert db.query(Member).count() == before
+        user = db.query(User).filter(
+            User.email == "onpaper@examplee6e3b1.com"
+        ).first()
+        assert user.party_id == party_id
+
+    def test_the_member_number_the_club_already_issued_survives(self, client, db):
+        """``create_member`` allocates one, so acceptance must not allocate a
+        second: the number is what the club calls this person."""
+        boss = _user(db, "super_admin")
+        existing = create_member(
+            db, first_name="Numbered", last_name="Member",
+            email="numbered@examplee6e3b1.com",
+        )
+        db.flush()
+        number = existing.member_number
+
+        issued = _invite(client, boss, db, "numbered@examplee6e3b1.com", "member")
+        token = _token_of(issued.json()["accept_url"])
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Num", "last_name": "Bered", "password": "password123"},
+        )
+
+        member = _member_of_the_new_account(db, "numbered@examplee6e3b1.com")
+        assert member.member_number == number
+
+    def test_the_invitee_name_replaces_the_one_the_admin_typed(self, client, db):
+        """Decision 3, which predates this path and still governs it: the record
+        carries the name the person calls themselves."""
+        boss = _user(db, "super_admin")
+        existing = create_member(
+            db, first_name="Mistyped", last_name="Badly",
+            email="renamed@examplee6e3b1.com",
+        )
+        db.flush()
+        party_id = existing.party_id
+
+        issued = _invite(client, boss, db, "renamed@examplee6e3b1.com", "member")
+        token = _token_of(issued.json()["accept_url"])
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Real", "last_name": "Name", "password": "password123"},
+        )
+
+        person = db.query(Person).filter(Person.party_id == party_id).first()
+        assert (person.first_name, person.last_name) == ("Real", "Name")
+
+    def test_a_pending_member_is_activated(self, client, db):
+        """Decision 9: an admin already chose this person, so making them wait
+        in the approval queue they were invited past is the bug."""
+        boss = _user(db, "super_admin")
+        existing = create_member(
+            db, first_name="Pending", last_name="Member",
+            email="pending@examplee6e3b1.com",
+        )
+        db.flush()
+        assert existing.status == "pending"
+        member_id = existing.id
+
+        issued = _invite(client, boss, db, "pending@examplee6e3b1.com", "member")
+        token = _token_of(issued.json()["accept_url"])
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Pen", "last_name": "Ding", "password": "password123"},
+        )
+
+        member = _member_of_the_new_account(db, "pending@examplee6e3b1.com")
+        # The same row, promoted. A freshly built duplicate is also ``active``,
+        # so the status alone cannot tell the fix from the defect.
+        assert member.id == member_id
+        assert member.status == "active"
+
+    def test_a_membership_type_the_admin_chose_is_not_replaced_by_the_default(
+        self, client, db, membership_type
+    ):
+        """The default is for someone arriving with no tier. An administrator
+        who picked one was making a decision about this member."""
+        boss = _user(db, "super_admin")
+        existing = create_member(
+            db, first_name="Typed", last_name="Member",
+            email="typed@examplee6e3b1.com",
+            membership_type_id=membership_type.id,
+        )
+        db.flush()
+
+        issued = _invite(client, boss, db, "typed@examplee6e3b1.com", "member")
+        token = _token_of(issued.json()["accept_url"])
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Ty", "last_name": "Ped", "password": "password123"},
+        )
+
+        member = _member_of_the_new_account(db, "typed@examplee6e3b1.com")
+        assert member.membership_type_id == membership_type.id
+
+    def test_a_cancelled_member_keeps_its_status(self, client, db):
+        """Only ``pending`` is the approval queue. The other lifecycle states
+        are decisions somebody took, and accepting an invitation is not an
+        argument against any of them."""
+        boss = _user(db, "super_admin")
+        existing = create_member(
+            db, first_name="Cancelled", last_name="Member",
+            email="cancelled@examplee6e3b1.com",
+        )
+        existing.status = "cancelled"
+        db.flush()
+
+        issued = _invite(client, boss, db, "cancelled@examplee6e3b1.com", "member")
+        token = _token_of(issued.json()["accept_url"])
+        client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Can", "last_name": "Celled", "password": "password123"},
+        )
+
+        member = _member_of_the_new_account(db, "cancelled@examplee6e3b1.com")
+        assert member.status == "cancelled"
 
 
 class TestResendAndRevoke:
