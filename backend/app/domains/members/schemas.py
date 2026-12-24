@@ -242,6 +242,10 @@ class MemberResponse(BaseModel):
     # login. Sign-in is refused until it is true, so an admin looking at an
     # "active" member who cannot get in needs to see it (#231).
     email_verified: bool | None = None
+    # Stated rather than inferred. ``email_verified`` is None when no account
+    # exists, but that is a side effect of how it is built, not a contract, and
+    # a UI deciding "no account" from it would be guessing (#700).
+    has_account: bool = False
     is_active: bool
     created_at: datetime
 

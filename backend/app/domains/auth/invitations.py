@@ -139,6 +139,53 @@ def issue_invitation(
     return invitation, token
 
 
+class MemberHasAccount(InvitationError):
+    """The member can already sign in, so there is nothing to invite them to."""
+
+
+class MemberHasNoAddress(InvitationError):
+    """No address on file, and an invitation is a link sent to one.
+
+    Not a failure of this action so much as a fact about the member: an
+    administrator may create one with nothing but a name
+    (``members/service.py`` takes an optional email), and minors whose guardian
+    holds the contact details are the ordinary case rather than the edge (#700).
+    """
+
+
+def invite_existing_member(db: Session, member, *, caller: User):
+    """Offer an account to a member the club already has (#700).
+
+    A member created by an administrator has no ``User`` and no way to get one:
+    nothing attaches an account afterwards, and not on first sign-in either,
+    because there is nothing to sign in with. This is that path.
+
+    Always the member role. Inviting somebody into a staff role is
+    ``issue_invitation`` through ``/users/invitations``, which carries the role
+    picker and the assignment-refusal guards; keeping the two apart means this
+    cannot escalate anyone (decision B).
+
+    The invitation is bound to the member only through the address, which is
+    what ``accept_invitation`` looks up to attach the account to the existing
+    party instead of building a second member (#699). So this function issues
+    and that one resolves; there is no new binding to keep in step.
+    """
+    from app.core.permissions import MEMBER_SLUG
+
+    if member.user is not None:
+        raise MemberHasAccount(str(member.id))
+
+    address = member.person.email if member.person else None
+    if not address:
+        raise MemberHasNoAddress(str(member.id))
+
+    role = db.query(Role).filter(Role.slug == MEMBER_SLUG).first()
+    if role is None:
+        raise InvitationError(MEMBER_SLUG)
+
+    return issue_invitation(db, email=address, role_id=role.id, caller=caller)
+
+
 def lookup_invitation(db: Session, token: str) -> Invitation | None:
     """The invitation this token opens, or ``None`` if it opens nothing.
 

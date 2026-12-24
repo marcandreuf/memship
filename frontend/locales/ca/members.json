@@ -108,6 +108,14 @@
       "resend": "Reenviar l'enllaç",
       "resent": "Enllaç de confirmació enviat. El soci té 24 hores per fer-lo servir.",
       "resendFailed": "El proveïdor de correu no ha acceptat el missatge. Revisa Configuració → Integracions → Correu, o confirma l'adreça tu mateix."
+    },
+    "noAccount": {
+      "title": "Sense compte: aquest soci no pot accedir",
+      "description": "El va donar d'alta un administrador, així que no té compte ni manera de crear-lo pel seu compte. Convida'l i rebrà un enllaç per triar la contrasenya; el compte s'uneix a aquesta fitxa, sense duplicar el soci.",
+      "noAddress": "El va donar d'alta un administrador i no té adreça de correu a la fitxa, així que no se'l pot convidar. Afegeix una adreça a Dades de contacte si vols donar-li accés.",
+      "invite": "Convidar a crear el compte",
+      "invited": "Invitació enviada. El soci té set dies per fer-la servir.",
+      "invitedNoTransport": "Invitació creada, però el club no té el correu configurat. Copia l'enllaç des de Configuració → Comptes i passa-l'hi tu."
     }
   }
 }

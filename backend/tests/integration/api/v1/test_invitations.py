@@ -693,6 +693,135 @@ class TestAnInvitationToAMemberWhoAlreadyExists:
         assert member.status == "cancelled"
 
 
+class TestInvitingAMemberTheClubAlreadyHas:
+    """#700. An administrator can create a member with no account, and nothing
+    attached one afterwards: not on first sign-in, because there is nothing to
+    sign in with. This endpoint is that missing path.
+
+    It carries no role parameter on purpose (decision B): the member role every
+    time, so the control on a member's page cannot grant staff access.
+    """
+
+    def test_a_member_with_no_account_can_be_invited(self, client, db):
+        boss = _user(db, "super_admin")
+        member = create_member(
+            db, first_name="Paper", last_name="Joiner",
+            email="paperjoiner@examplee6e3b1.com",
+        )
+        db.flush()
+
+        r = client.post(
+            f"/api/v1/members/{member.id}/invitation", cookies=_cookie(boss)
+        )
+
+        assert r.status_code == 201
+        issued = db.query(Invitation).filter(
+            Invitation.email == "paperjoiner@examplee6e3b1.com"
+        ).first()
+        assert issued is not None
+        assert issued.role.slug == "member"
+
+    def test_accepting_it_attaches_to_that_same_member(self, client, db):
+        """The whole point: the invitation and #699'"'"'s lookup are the two halves
+        of one path, so the member who existed is the member who ends up with
+        the account."""
+        boss = _user(db, "super_admin")
+        member = create_member(
+            db, first_name="Paper", last_name="Two",
+            email="papertwo@examplee6e3b1.com",
+        )
+        db.flush()
+        member_id, before = member.id, db.query(Member).count()
+
+        issued = client.post(
+            f"/api/v1/members/{member.id}/invitation", cookies=_cookie(boss)
+        )
+        token = _token_of(issued.json()["accept_url"])
+        r = client.post(
+            f"/api/v1/auth/invitations/{token}/accept",
+            json={"first_name": "Pa", "last_name": "Two", "password": "password123"},
+        )
+
+        assert r.status_code == 201
+        assert db.query(Member).count() == before
+        attached = _member_of_the_new_account(db, "papertwo@examplee6e3b1.com")
+        assert attached.id == member_id
+
+    def test_a_member_who_already_has_an_account_is_refused_with_a_code(
+        self, client, db
+    ):
+        boss = _user(db, "super_admin")
+        signed_up = _user(db, "member", email="hasaccount@examplee6e3b1.com")
+        member = Member(party_id=signed_up.party_id, status="active")
+        db.add(member)
+        db.flush()
+
+        r = client.post(
+            f"/api/v1/members/{member.id}/invitation", cookies=_cookie(boss)
+        )
+
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "member_has_account"
+
+    def test_a_member_with_no_address_is_refused_with_its_own_code(self, client, db):
+        """Decision C: the page says why rather than offering a dead control,
+        and it can only say why if the service names the reason (#666)."""
+        boss = _user(db, "super_admin")
+        member = create_member(db, first_name="No", last_name="Address")
+        db.flush()
+
+        r = client.post(
+            f"/api/v1/members/{member.id}/invitation", cookies=_cookie(boss)
+        )
+
+        assert r.status_code == 422
+        assert r.json()["detail"]["code"] == "member_has_no_address"
+        assert db.query(Invitation).count() == 0
+
+    def test_a_second_request_while_one_is_pending_is_refused(self, client, db):
+        boss = _user(db, "super_admin")
+        member = create_member(
+            db, first_name="Twice", last_name="Asked",
+            email="twiceasked@examplee6e3b1.com",
+        )
+        db.flush()
+        client.post(f"/api/v1/members/{member.id}/invitation", cookies=_cookie(boss))
+
+        r = client.post(
+            f"/api/v1/members/{member.id}/invitation", cookies=_cookie(boss)
+        )
+
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "invitation_pending"
+
+    def test_a_member_cannot_invite_anyone(self, client, db):
+        """Gated by ``users.write``, like confirm-email and resend-verification,
+        because it creates a way into the instance rather than editing a member.
+
+        An ``admin`` legitimately passes: ``users.write`` is in that role's set
+        (`core/permissions.py:107`), so the two built-in staff roles cannot tell
+        this gate apart from ``members.write``. What this pins is that the
+        endpoint is gated at all, against a caller holding neither.
+        """
+        editor = _user(db, "member", email="nosy@examplee6e3b1.com")
+        member = create_member(
+            db, first_name="Guarded", last_name="Member",
+            email="guarded@examplee6e3b1.com",
+        )
+        db.flush()
+
+        r = client.post(
+            f"/api/v1/members/{member.id}/invitation", cookies=_cookie(editor)
+        )
+
+        assert r.status_code in (401, 403)
+
+    def test_an_unknown_member_is_404(self, client, db):
+        boss = _user(db, "super_admin")
+        r = client.post("/api/v1/members/99999999/invitation", cookies=_cookie(boss))
+        assert r.status_code == 404
+
+
 class TestResendAndRevoke:
     """Decision 6: both, and resend replaces rather than adds a second door."""
 

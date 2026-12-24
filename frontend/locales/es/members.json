@@ -108,6 +108,14 @@
       "resend": "Reenviar el enlace",
       "resent": "Enlace de confirmación enviado. El socio tiene 24 horas para usarlo.",
       "resendFailed": "El proveedor de correo no ha aceptado el mensaje. Revisa Configuración → Integraciones → Correo, o confirma la dirección tú mismo."
+    },
+    "noAccount": {
+      "title": "Sin cuenta: este socio no puede acceder",
+      "description": "Lo dio de alta un administrador, así que no tiene cuenta ni forma de crearla por su cuenta. Invítalo y recibirá un enlace para elegir su contraseña; la cuenta se une a esta ficha, sin duplicar el socio.",
+      "noAddress": "Lo dio de alta un administrador y no tiene dirección de correo en la ficha, así que no se le puede invitar. Añade una dirección en Datos de contacto si quieres darle acceso.",
+      "invite": "Invitar a crear su cuenta",
+      "invited": "Invitación enviada. El socio tiene siete días para usarla.",
+      "invitedNoTransport": "Invitación creada, pero el club no tiene correo configurado. Copia el enlace desde Configuración → Cuentas y pásaselo tú."
     }
   }
 }

@@ -108,6 +108,14 @@
       "resend": "Send the link again",
       "resent": "Confirmation link sent. The member has 24 hours to use it.",
       "resendFailed": "The mail provider did not accept the message. Check Settings → Integrations → Mailing, or confirm the address yourself."
+    },
+    "noAccount": {
+      "title": "No account: this member cannot sign in",
+      "description": "An administrator entered them, so they have no account and no way to create one themselves. Invite them and they get a link to choose a password; the account joins this record rather than creating a second member.",
+      "noAddress": "An administrator entered them and there is no email address on file, so they cannot be invited. Add an address under contact details if you want to give them access.",
+      "invite": "Invite to create an account",
+      "invited": "Invitation sent. The member has seven days to use it.",
+      "invitedNoTransport": "Invitation created, but the club has no mail configured. Copy the link from Settings → Accounts and pass it on yourself."
     }
   }
 }

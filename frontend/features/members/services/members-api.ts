@@ -34,6 +34,9 @@ export interface MemberData {
    *  login. Sign-in is refused until it is true, so an "active" member with
    *  false is one who cannot get in. */
   email_verified: boolean | null;
+  /** Stated by the API rather than inferred from `email_verified` being null,
+   *  which is a side effect of how that field is built and not a contract. */
+  has_account: boolean;
   is_active: boolean;
   created_at: string;
 }
@@ -149,6 +152,20 @@ export async function resendMemberVerification(
   id: number
 ): Promise<{ sent: boolean }> {
   return apiClient(`/members/${id}/resend-verification`, { method: "POST" });
+}
+
+/** What the member page gets back after offering an account (#700).
+ *  `emailed` is false on an install with no mail transport, where the
+ *  administrator passes `accept_url` on themselves. */
+export interface MemberInvitationIssued {
+  accept_url: string;
+  emailed: boolean;
+}
+
+export async function inviteMember(
+  id: number
+): Promise<MemberInvitationIssued> {
+  return apiClient(`/members/${id}/invitation`, { method: "POST" });
 }
 
 /** What happened to the approval mail. `reason` is set only on `failed`. */
