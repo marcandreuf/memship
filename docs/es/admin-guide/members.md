@@ -65,8 +65,39 @@ concreta.
 
 ## Menores y tutores
 
-Memship admite socios menores con un tutor asociado, para clubes con secciones infantiles o
-juveniles.
+Memship admite socios menores con un **tutor legal** asociado, para clubes con secciones infantiles
+o juveniles. El tutor **no tiene una cuenta propia** por serlo: es el registro de quién responde del
+menor, y una segunda dirección que recibe los correos sobre él. El acceso al portal sigue siendo el
+de la cuenta del socio, que en muchos clubes utiliza el padre o la madre.
+
+Un socio es menor mientras, por su fecha de nacimiento, no haya cumplido 18 años en la fecha actual
+según la zona horaria del club. No hay que editar nada cuando los cumple.
+Mientras lo es, su ficha y la lista de socios lo señalan con la etiqueta **Menor**.
+
+### Asignar un tutor
+
+En la ficha de un socio menor, pestaña **Tutor legal** (hace falta permiso para editar socios):
+
+- **Alguien ya registrado**: elija una persona que ya exista, sea socia o no.
+- **Persona nueva**: nombre, apellidos, DNI/NIE, correo y teléfono. Crear un tutor **no** lo convierte
+  en socio ni cuenta como tal.
+
+Desde la misma pestaña puede corregir sus datos, cambiarlo o quitarlo. El tutor debe ser una persona
+física, distinta del propio socio y mayor de edad. Cada menor tiene un solo tutor, y una misma
+persona puede serlo de varios hermanos.
+
+### Qué correos recibe el tutor
+
+Recibe una copia de los correos sobre el menor: inscripciones, reservas, recibos, confirmaciones y
+recordatorios de pago y comunicados. Si ambos tienen la misma dirección, llega un solo mensaje.
+
+- Si el menor **no tiene correo propio**, esos correos van al del tutor.
+- Los correos que dan acceso a la cuenta (verificación, restablecer contraseña, invitación, alta
+  aprobada) **nunca** se copian ni se desvían al tutor.
+- Si en la ficha del menor está desactivada la opción de correo, los envíos opcionales no llegan a
+  ninguno de los dos. Los correos obligatorios y operativos se envían igualmente.
+- Cuando el socio cumple 18 años, las copias se detienen. El tutor sigue registrado en la ficha
+  hasta que lo quite.
 
 ## Auditoría
 

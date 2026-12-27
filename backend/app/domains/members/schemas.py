@@ -171,6 +171,56 @@ class MemberUpdate(MemberSelfUpdate):
     internal_notes: str | None = Field(default=None, max_length=2000)
 
 
+def _blank_to_none(value):
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+class GuardianCreate(BaseModel):
+    """A guardian the club does not hold a record of yet."""
+
+    model_config = {"extra": "forbid"}
+
+    first_name: Annotated[str, NonBlank(100)]
+    last_name: Annotated[str, NonBlank(100)]
+    national_id: str | None = Field(default=None, max_length=50)
+    email: Email | None = None
+    phone: str | None = Field(default=None, max_length=50)
+
+    _blank = field_validator("national_id", "email", "phone", mode="before")(_blank_to_none)
+
+
+class GuardianUpdate(BaseModel):
+    """Partial correction of the guardian's own data; null clears a contact."""
+
+    model_config = {"extra": "forbid"}
+
+    first_name: Annotated[str, NonBlank(100)] | None = None
+    last_name: Annotated[str, NonBlank(100)] | None = None
+    national_id: str | None = Field(default=None, max_length=50)
+    email: Email | None = None
+    phone: str | None = Field(default=None, max_length=50)
+
+    _names_not_null = field_validator("first_name", "last_name")(refuse_null)
+    _blank = field_validator("national_id", "email", "phone", mode="before")(_blank_to_none)
+
+
+class GuardianAssign(BaseModel):
+    """Either a person already on record, or the data to create one."""
+
+    model_config = {"extra": "forbid"}
+
+    party_id: int | None = None
+    person: GuardianCreate | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        if (self.party_id is None) == (self.person is None):
+            raise ValueError("Send either party_id or person")
+        return self
+
+
 class MemberStatusChange(BaseModel):
     status: MemberStatus
     reason: str | None = Field(default=None, max_length=2000)
@@ -216,6 +266,14 @@ class GuardianResponse(BaseModel):
     email: str | None = None
 
     model_config = {"from_attributes": True}
+
+
+class GuardianDetailResponse(GuardianResponse):
+    """The full record, for ``members.read``. ``GuardianResponse`` is what the
+    member sees of their own guardian, and stays as narrow as it was."""
+
+    national_id: str | None = None
+    phone: str | None = None
 
 
 class MemberResponse(BaseModel):

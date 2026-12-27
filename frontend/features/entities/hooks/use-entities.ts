@@ -83,10 +83,10 @@ export function useUpdateEntityAddress(id: number) {
   });
 }
 
-export function usePartySearch(q: string) {
+export function usePartySearch(q: string, personsOnly = false) {
   return useQuery({
-    queryKey: ["party-search", q],
-    queryFn: () => searchParties(q),
+    queryKey: ["party-search", q, personsOnly],
+    queryFn: () => searchParties(q, personsOnly),
     enabled: q.trim().length > 0,
   });
 }

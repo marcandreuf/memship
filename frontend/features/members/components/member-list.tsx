@@ -125,7 +125,12 @@ export function MemberList() {
                       {member.member_number}
                     </TableCell>
                     <TableCell>
-                      {member.person.first_name} {member.person.last_name}
+                      <span className="flex items-center gap-2">
+                        {member.person.first_name} {member.person.last_name}
+                        {member.is_minor && (
+                          <Badge variant="outline" data-testid="minor-badge">{t("members.minorBadge")}</Badge>
+                        )}
+                      </span>
                     </TableCell>
                     <TableCell>{member.person.email || "—"}</TableCell>
                     <TableCell>{member.membership_type_name || "—"}</TableCell>
@@ -150,8 +155,11 @@ export function MemberList() {
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="font-medium">
+                    <p className="flex flex-wrap items-center gap-2 font-medium">
                       {member.person.first_name} {member.person.last_name}
+                      {member.is_minor && (
+                        <Badge variant="outline" data-testid="minor-badge">{t("members.minorBadge")}</Badge>
+                      )}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {member.member_number}

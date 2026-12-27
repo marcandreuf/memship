@@ -1,5 +1,5 @@
 <!-- source: es/admin-guide/members.md -->
-<!-- source-hash: 499db6850771 -->
+<!-- source-hash: f4bf1b2cfcfa -->
 
 # Socis
 
@@ -66,7 +66,39 @@ serveixen, per exemple, per adreçar [comunicacions](communications.md) a una au
 
 ## Menors i tutors
 
-Memship admet socis menors amb un tutor associat, per a clubs amb seccions infantils o juvenils.
+Memship admet socis menors amb un **tutor legal** associat, per a clubs amb seccions infantils o
+juvenils. El tutor **no té un compte propi** pel fet de ser-ho: és el registre de qui respon del
+menor, i una segona adreça que rep els correus sobre ell. L'accés al portal continua sent el del
+compte del soci, que en molts clubs fa servir el pare o la mare.
+
+Un soci és menor mentre, per la seva data de naixement, no hagi complert 18 anys en la data actual
+segons la zona horària del club. No cal editar res quan els compleix.
+Mentre ho és, la seva fitxa i la llista de socis el marquen amb l'etiqueta **Menor**.
+
+### Assignar un tutor
+
+A la fitxa d'un soci menor, pestanya **Tutor legal** (cal permís per editar socis):
+
+- **Algú ja registrat**: trieu una persona que ja existeixi, sigui sòcia o no.
+- **Persona nova**: nom, cognoms, DNI/NIE, correu i telèfon. Crear un tutor **no** el converteix en
+  soci ni compta com a tal.
+
+Des de la mateixa pestanya podeu corregir-ne les dades, canviar-lo o treure'l. El tutor ha de ser una
+persona física, diferent del mateix soci i major d'edat. Cada menor té un sol tutor, i una mateixa
+persona pot ser-ho de diversos germans.
+
+### Quins correus rep el tutor
+
+Rep una còpia dels correus sobre el menor: inscripcions, reserves, rebuts, confirmacions i
+recordatoris de pagament i comunicats. Si tots dos tenen la mateixa adreça, arriba un sol missatge.
+
+- Si el menor **no té correu propi**, aquests correus van al del tutor.
+- Els correus que donen accés al compte (verificació, restabliment de contrasenya, invitació, alta
+  aprovada) **mai** no es copien ni es desvien al tutor.
+- Si a la fitxa del menor està desactivada l'opció de correu, els enviaments opcionals no arriben a
+  cap dels dos. Els correus obligatoris i operatius s'envien igualment.
+- Quan el soci fa 18 anys, les còpies s'aturen. El tutor continua registrat a la fitxa fins que el
+  tragueu.
 
 ## Auditoria
 

@@ -103,6 +103,37 @@ MANDATORY: frozenset[str] = frozenset(
 # holds the template files, this catalogue and ``_SUBJECTS`` to the same set.
 
 
+# Mail about a member that a minor's guardian is copied on (#708). An allow list,
+# so a new template reaches nobody but its recipient until it is added here.
+# Left out: the club's own notifications, and every mail carrying a sign-in or
+# token link, which must only ever reach the address it was issued for.
+GUARDIAN_COPY: frozenset[str] = frozenset(
+    {
+        "registration_rejected",
+        "registration_confirmed",
+        "registration_waitlisted",
+        "registration_cancelled",
+        "registration_pending_payment",
+        "payment_deadline_reminder",
+        "registration_cancelled_unpaid",
+        "late_payment_refund",
+        "waitlist_promoted",
+        "booking_confirmation",
+        "booking_waitlisted",
+        "booking_promoted",
+        "booking_cancelled",
+        "booking_pending_payment",
+        "booking_deadline_reminder",
+        "booking_cancelled_unpaid",
+        "booking_seat_available",
+        "receipt_delivery",
+        "payment_reminder",
+        "payment_confirmation",
+        "announcement",
+    }
+)
+
+
 def honours_member_opt_out(template_key: str) -> bool:
     """Whether a member's blanket "don't email me" silences this template.
 

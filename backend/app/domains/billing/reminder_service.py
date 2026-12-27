@@ -22,11 +22,12 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.clock import org_today
-from app.core.email import EmailOutcome, send_payment_reminder_email
+from app.core.email import EmailOutcome, mail_about, send_payment_reminder_email
 from app.db.after_commit import run_after_commit
 from app.domains.billing.models import NON_DEBT_ORIGINS, Receipt, ReceiptReminder
 from app.domains.billing.payment_instructions import receipt_instructions
 from app.domains.mailing.policy import is_enabled as template_enabled
+from app.domains.members.guardian import member_mail_address
 from app.domains.members.models import Member
 from app.domains.organizations.models import OrganizationSettings
 from app.domains.persons.models import Person
@@ -127,7 +128,9 @@ def reminders_due(
     return due
 
 
-def _recipient(db: Session, receipt: Receipt) -> tuple[Person | None, OrganizationSettings | None]:
+def _recipient(
+    db: Session, receipt: Receipt
+) -> tuple[Member | None, Person | None, OrganizationSettings | None]:
     member = (
         db.query(Member)
         .filter(Member.party_id == receipt.party_id)
@@ -138,31 +141,33 @@ def _recipient(db: Session, receipt: Receipt) -> tuple[Person | None, Organizati
         db.query(Person).filter(Person.party_id == member.party_id).first() if member else None
     )
     org = db.query(OrganizationSettings).filter(OrganizationSettings.id == 1).first()
-    return person, org
+    return member, person, org
 
 
 def _prepare_reminder(
     db: Session, receipt: Receipt, today: date
-) -> tuple[Person, dict]:
+) -> dict:
     """Resolve the recipient and the email payload for a reminder.
 
     Raises ``ValueError`` if the member has no email (a precondition the manual
     endpoint surfaces to the admin).
     """
-    person, org = _recipient(db, receipt)
-    if person is None or not person.email:
+    member, person, org = _recipient(db, receipt)
+    address = member_mail_address(db, member)
+    if member is None or person is None or not address:
         raise ValueError("Member has no email address")
 
     locale = (org.locale if org else None) or "es"
     currency = (org.currency if org else None) or "EUR"
     org_name = (org.name if org else None) or "Memship"
-    member_name = " ".join(filter(None, [person.first_name, person.last_name])) or person.email
+    member_name = " ".join(filter(None, [person.first_name, person.last_name])) or address
     days_overdue = max(0, (today - receipt.due_date).days) if receipt.due_date else 0
 
     instructions = receipt_instructions(db, receipt, org, locale)
 
     payload = dict(
-        to=person.email,
+        to=address,
+        about_member_id=member.id,
         member_name=member_name,
         receipt_number=receipt.receipt_number,
         amount=f"{receipt.total_amount:.2f}",
@@ -176,18 +181,18 @@ def _prepare_reminder(
         reference=instructions.reference,
         locale=locale,
     )
-    return person, payload
+    return payload
 
 
 def _new_reminder_row(
-    receipt: Receipt, person: Person, triggered_by: str, user_id: int | None
+    receipt: Receipt, to_email: str, triggered_by: str, user_id: int | None
 ) -> ReceiptReminder:
     return ReceiptReminder(
         receipt_id=receipt.id,
         reminder_number=len(_sent_reminders(receipt)) + 1,
         channel="email",
         status="queued",
-        to_email=person.email,
+        to_email=to_email,
         triggered_by=triggered_by,
         triggered_by_user_id=user_id,
     )
@@ -195,8 +200,10 @@ def _new_reminder_row(
 
 def deliver(payload: dict) -> tuple[EmailOutcome, str | None]:
     """Send one reminder email. Returns ``(outcome, error)``; never raises."""
+    message = dict(payload)
     try:
-        return send_payment_reminder_email(**payload), None
+        with mail_about(message.pop("about_member_id", None)):
+            return send_payment_reminder_email(**message), None
     except Exception as exc:  # noqa: BLE001 — recorded on the row for the admin
         return EmailOutcome.FAILED, str(exc)
 
@@ -239,8 +246,8 @@ def send_reminder(
     ``failed`` row rather than raised. Does not commit.
     """
     today = today or org_today(db)
-    person, payload = _prepare_reminder(db, receipt, today)
-    reminder = _new_reminder_row(receipt, person, triggered_by, user_id)
+    payload = _prepare_reminder(db, receipt, today)
+    reminder = _new_reminder_row(receipt, payload["to"], triggered_by, user_id)
     record_outcome(reminder, *deliver(payload))
     db.add(reminder)
     db.flush()
@@ -262,8 +269,8 @@ def queue_reminder(
     as a timeout. Does not commit.
     """
     today = today or org_today(db)
-    person, payload = _prepare_reminder(db, receipt, today)
-    reminder = _new_reminder_row(receipt, person, triggered_by, user_id)
+    payload = _prepare_reminder(db, receipt, today)
+    reminder = _new_reminder_row(receipt, payload["to"], triggered_by, user_id)
     db.add(reminder)
     db.flush()
 

@@ -9,7 +9,9 @@ Transport priority:
 import base64
 import logging
 import smtplib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -30,6 +32,7 @@ from app.domains.mailing.mailing_config import (
     resolve_mailing_config,
 )
 from app.domains.mailing.mailing_health import record_outcome as record_send_outcome
+from app.domains.mailing.policy import GUARDIAN_COPY
 from app.domains.mailing.policy import always_sends as template_always_sends
 from app.domains.mailing.policy import honours_member_opt_out
 from app.domains.mailing.policy import is_enabled as is_template_enabled
@@ -907,6 +910,89 @@ def _member_opted_out(to: str) -> bool:
     return all((prefs or {}).get("email") is False for (prefs,) in rows)
 
 
+# The member the mail being sent is about, when its sender knows. The funnel
+# otherwise only has an address, and families share addresses, so it cannot tell
+# a minor's mail from a parent's (#708).
+_ABOUT_MEMBER: ContextVar[int | None] = ContextVar("mail_about_member", default=None)
+
+
+@contextmanager
+def mail_about(member_id: int | None) -> Iterator[None]:
+    """Send the mail inside this block as mail about ``member_id``.
+
+    It is what gets a minor's guardian their copy, and what makes the minor's own
+    opt-out decide for it. A send outside any such block is copied to nobody.
+    """
+    token = _ABOUT_MEMBER.set(member_id)
+    try:
+        yield
+    finally:
+        _ABOUT_MEMBER.reset(token)
+
+
+@dataclass(frozen=True)
+class _MinorMail:
+    """What the funnel needs about a minor who has a guardian."""
+
+    guardian_email: str | None
+    opted_out: bool
+
+
+def _minor_mail() -> _MinorMail | None:
+    """The minor the current mail is about, or None for anyone else.
+
+    A lookup that fails answers None: no copy goes out, and the address-based
+    opt-out applies as it does for every other mail.
+    """
+    member_id = _ABOUT_MEMBER.get()
+    if member_id is None:
+        return None
+
+    from app.domains.members.guardian import guardian_of_minor
+    from app.domains.members.models import Member
+
+    try:
+        db = db_session.SessionLocal()
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Guardian unavailable (no session): member_id={member_id}, error={e}")
+        return None
+    try:
+        member = db.query(Member).filter(Member.id == member_id).first()
+        guardian = guardian_of_minor(db, member) if member else None
+        if guardian is None:
+            return None
+        return _MinorMail(
+            guardian_email=guardian.email,
+            opted_out=(member.communication_preferences or {}).get("email") is False,
+        )
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Guardian unreadable: member_id={member_id}, error={e}")
+        return None
+    finally:
+        db.close()
+
+
+def _send_guardian_copy(
+    template_key: str,
+    to: str,
+    subject: str,
+    html_body: str,
+    **attachment_opts,
+) -> None:
+    """Best effort: the primary mail already went out, and nothing here may
+    change its outcome or cause it to be sent again."""
+    try:
+        if attachment_opts["attachment"] is not None:
+            ok = send_email_with_attachment(to, subject, html_body, **attachment_opts)
+        else:
+            ok = send_email(to, subject, html_body)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Guardian copy failed: template={template_key}, to={to}, error={e}")
+        return
+    if not ok:
+        logger.warning(f"Guardian copy not delivered: template={template_key}, to={to}")
+
+
 def _send_templated(
     template_key: str,
     to: str,
@@ -996,6 +1082,9 @@ def _send_templated_result(
     failure carries an ``EmailFailure`` for a caller that shows it to a human
     (#332). It is opt-in so every other sender reaches the transport exactly as
     before.
+
+    Inside ``mail_about`` a minor's guardian is copied once the mail to ``to``
+    has gone out; the outcome returned is always that of ``to`` alone.
     """
     if not _template_enabled(template_key):
         logger.info(
@@ -1004,7 +1093,11 @@ def _send_templated_result(
         )
         return EmailResult(EmailOutcome.SUPPRESSED)
 
-    if honours_member_opt_out(template_key) and _member_opted_out(to):
+    minor = _minor_mail()
+    # A minor's own preference silences both copies, whoever shares the address.
+    if honours_member_opt_out(template_key) and (
+        minor.opted_out if minor else _member_opted_out(to)
+    ):
         logger.info(
             f"Email suppressed (member opted out): "
             f"template={template_key}, to={to}"
@@ -1038,6 +1131,22 @@ def _send_templated_result(
         # With raising transports, a False return means nothing was attempted.
         failure = EmailFailure.NO_PROVIDER if capture_failure else None
         return EmailResult(EmailOutcome.FAILED, failure)
+
+    guardian_email = minor.guardian_email if minor else None
+    if (
+        guardian_email
+        and template_key in GUARDIAN_COPY
+        and guardian_email.lower() != to.lower()
+    ):
+        _send_guardian_copy(
+            template_key,
+            guardian_email,
+            subject,
+            html_body,
+            attachment=attachment,
+            attachment_filename=attachment_filename,
+            attachment_mime=attachment_mime,
+        )
     return EmailResult(EmailOutcome.SENT)
 
 

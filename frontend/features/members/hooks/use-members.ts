@@ -14,6 +14,12 @@ import {
   resendMemberVerification,
   inviteMember,
   updateMember,
+  getMemberGuardian,
+  assignGuardian,
+  updateGuardian,
+  removeGuardian,
+  type GuardianAssignment,
+  type GuardianContactData,
   updateMembershipType,
   deleteMembershipType,
   type ListMembersParams,
@@ -84,6 +90,43 @@ export function useUpdateMember() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: Record<string, unknown> }) =>
       updateMember(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
+  });
+}
+
+export function useMemberGuardian(memberId: number) {
+  return useQuery({
+    queryKey: [...MEMBERS_KEY, memberId, "guardian"],
+    queryFn: () => getMemberGuardian(memberId),
+  });
+}
+
+export function useAssignGuardian(memberId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: GuardianAssignment) => assignGuardian(memberId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
+  });
+}
+
+export function useUpdateGuardian(memberId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: GuardianContactData) => updateGuardian(memberId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
+  });
+}
+
+export function useRemoveGuardian(memberId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => removeGuardian(memberId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
     },
