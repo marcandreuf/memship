@@ -16,7 +16,7 @@ def send_announcement_task(self, announcement_id: int) -> int:
     Returns the number of emails sent.
     """
     try:
-        from app.core.email import send_announcement_email
+        from app.core.email import mail_about, send_announcement_email
         from app.core.email_branding import get_email_branding
         from app.db.session import SessionLocal
         from app.domains.communications.markdown import render_markdown
@@ -78,12 +78,13 @@ def send_announcement_task(self, announcement_id: int) -> int:
 
             members = resolve_audience(db, ann.target_type, ann.target_id)
             sent = 0
-            for member, person in email_recipients(db, members):
+            for member, address in email_recipients(db, members):
                 if member.id in already_sent:
                     continue
-                delivered = send_announcement_email(
-                    person.email, ann.subject, body_html, org_name, locale
-                )
+                with mail_about(member.id):
+                    delivered = send_announcement_email(
+                        address, ann.subject, body_html, org_name, locale
+                    )
                 # The outcome is written to the recipient row, not just counted
                 # and returned to the Celery result backend, which nothing the
                 # admin sees ever reads (#228). Committed per recipient so a

@@ -5,11 +5,13 @@ from datetime import date, datetime, timezone
 from sqlalchemy import func
 from sqlalchemy.orm import Query, Session, joinedload
 
+from app.core.clock import org_today
 from app.core.search import match_words
 from app.domains.auth.accounts import apply_lock, is_super_admin
 from app.domains.auth.models import User
 from app.domains.members.models import Member, MembershipType
 from app.domains.organizations.models import OrganizationSettings
+from app.domains.persons.age import age_on
 from app.domains.persons.models import Party, Person
 from app.domains.persons.service import change_person_email, set_primary_email_contact
 
@@ -68,14 +70,16 @@ def build_members_query(
     return query.order_by(Member.id.desc())
 
 
-def is_minor_by_dob(date_of_birth: date | None) -> bool:
+def is_minor_by_dob(date_of_birth: date | None, today: date) -> bool:
+    """Whether someone born then is a minor on ``today``, the club's date.
+
+    Answered from the date of birth at the moment of asking: ``members.is_minor``
+    is only written on create and on a birth date edit, so it goes stale on the
+    member's 18th birthday.
+    """
     if not date_of_birth:
         return False
-    today = date.today()
-    age = today.year - date_of_birth.year - (
-        (today.month, today.day) < (date_of_birth.month, date_of_birth.day)
-    )
-    return age < MINOR_AGE_THRESHOLD
+    return age_on(date_of_birth, today) < MINOR_AGE_THRESHOLD
 
 
 def get_default_membership_type(db: Session) -> MembershipType | None:
@@ -176,7 +180,7 @@ def create_member(
     set_primary_email_contact(db, person.party_id, email)
 
     member_number = allocate_member_number(db)
-    minor = is_minor_by_dob(date_of_birth)
+    minor = is_minor_by_dob(date_of_birth, org_today(db))
 
     member = Member(
         party_id=person.party_id,

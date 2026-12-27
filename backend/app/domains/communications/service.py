@@ -23,6 +23,7 @@ from app.domains.communications.schemas import (
     AnnouncementUpdate,
     validate_target,
 )
+from app.domains.members.guardian import member_mail_address
 from app.domains.members.models import Member, MembershipType
 from app.domains.persons.models import Party, Person
 
@@ -101,10 +102,11 @@ def resolve_audience(
 
 def email_recipients(
     db: Session, members: list[Member]
-) -> list[tuple[Member, Person]]:
-    """Members reachable by email, paired with the person holding the address.
+) -> list[tuple[Member, str]]:
+    """Members reachable by email, paired with the address to write to — a
+    guardian's for a minor who has none of their own.
 
-    The pair rather than the person alone: the fan-out has to write each
+    The pair rather than the address alone: the fan-out has to write each
     delivery outcome back to that member's recipient row (#228), and an address
     cannot identify a member — ``persons.email`` is non-unique, so a household
     shares one.
@@ -116,14 +118,14 @@ def email_recipients(
     that the funnel would then drop, and it is what the recipient snapshot below
     is built from.
     """
-    out: list[tuple[Member, Person]] = []
+    out: list[tuple[Member, str]] = []
     for member in members:
         prefs = member.communication_preferences or {}
         if prefs.get("email") is False:
             continue
-        person = db.query(Person).filter(Person.party_id == member.party_id).first()
-        if person and person.email:
-            out.append((member, person))
+        address = member_mail_address(db, member)
+        if address:
+            out.append((member, address))
     return out
 
 
@@ -153,13 +155,8 @@ def send_announcement(
     excerpt = build_excerpt(ann.body)
 
     # Per-recipient delivery snapshot — the faithful audience record at send time.
-    # One query fetches persons to compute the email-reachability flag.
     party_ids = [m.party_id for m in members]
-    persons = (
-        {p.party_id: p for p in db.query(Person).filter(Person.party_id.in_(party_ids)).all()}
-        if party_ids
-        else {}
-    )
+    reachable = {member.id for member, _ in email_recipients(db, members)}
     # members.user_id is gone (ADR 0003): the member's login is the user
     # sharing their party. Sorted so an unlocked login wins over a locked
     # duplicate kept as history.
@@ -180,19 +177,12 @@ def send_announcement(
         for row in rows:
             users_by_party[row.party_id] = row.id
     for m in members:
-        prefs = m.communication_preferences or {}
-        person = persons.get(m.party_id)
-        eligible = (
-            prefs.get("email") is not False
-            and person is not None
-            and bool(person.email)
-        )
         db.add(
             AnnouncementRecipient(
                 announcement_id=ann.id,
                 member_id=m.id,
                 user_id=users_by_party.get(m.party_id),
-                email_eligible=eligible,
+                email_eligible=m.id in reachable,
                 # False, not NULL: this announcement is being sent now, so its
                 # delivery record starts empty rather than unknown. NULL is
                 # reserved for rows written before the outcome was recorded

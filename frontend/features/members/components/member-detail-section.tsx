@@ -40,6 +40,19 @@ export function MemberDetailSection({ member }: MemberDetailSectionProps) {
     { label: t("members.membershipType"), value: member.membership_type_name, inline: true },
     { label: t("common.status"), value: t(`status.${member.status}`), inline: true },
     { label: t("members.joinedAt"), value: formatDate(member.joined_at), inline: true },
+    ...(member.guardian
+      ? [
+          {
+            label: t("members.guardian.title"),
+            value: [
+              `${member.guardian.first_name} ${member.guardian.last_name}`,
+              member.guardian.email,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          },
+        ]
+      : []),
     { label: t("members.internalNotes"), value: member.internal_notes },
   ];
 

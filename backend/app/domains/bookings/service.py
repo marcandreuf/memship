@@ -56,6 +56,7 @@ from app.domains.bookings.schemas import (
     SpaceSlotUpdate,
     SpaceUpdate,
 )
+from app.domains.members.guardian import member_mail_address
 from app.domains.members.models import Member
 from app.domains.organizations.models import OrganizationSettings
 from app.domains.shared.enums import BookingStatus
@@ -927,11 +928,12 @@ def _notification(
     db: Session, booking: Booking, slot: SpaceSlot, space: Space, member: Member, **extra
 ) -> BookingNotification:
     person = member.person
-    to = person.email if person else None
+    to = member_mail_address(db, member)
     name = person.first_name if person else ""
     time_str = f"{slot.start_time.strftime('%H:%M')}–{slot.end_time.strftime('%H:%M')}"
     return BookingNotification(
         to=to,
+        about_member_id=member.id,
         member_name=name,
         space_name=space.name,
         date_str=slot.slot_date.strftime("%d/%m/%Y"),

@@ -161,6 +161,12 @@
     }
   },
   "apiErrors": {
+    "member_not_minor": "Només un menor pot tenir tutor legal.",
+    "guardian_is_member": "Un soci no pot ser el seu propi tutor.",
+    "guardian_not_person": "El tutor ha de ser una persona, no una entitat.",
+    "guardian_is_minor": "El tutor no pot ser menor d'edat.",
+    "guardian_keeps_email": "Aquest tutor té un compte, així que no es pot treure el seu correu.",
+    "no_phone_type": "No hi ha configurat cap tipus de contacte de telèfon, així que no es pot desar el telèfon.",
     "account_locked": "Aquest compte està bloquejat. Desbloqueja'l primer.",
     "activity_full": "L'activitat és completa i no té llista d'espera.",
     "auto_cancel_needs_emails": "Per activar la cancel·lació automàtica, abans han d'estar activats aquests correus: {templates}.",

@@ -26,6 +26,9 @@ export interface MemberData {
   status: string;
   status_reason: string | null;
   joined_at: string;
+  /** As of the club's date today, from the date of birth. */
+  is_minor: boolean;
+  guardian: GuardianSummary | null;
   internal_notes: string | null;
   // Null on rows written before the column had a default: no choice was made,
   // which is not the same as choosing to receive everything.
@@ -39,6 +42,60 @@ export interface MemberData {
   has_account: boolean;
   is_active: boolean;
   created_at: string;
+}
+
+/** What any reader of a member gets about the guardian. */
+export interface GuardianSummary {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+}
+
+/** The full record, readable with `members.read`. */
+export interface GuardianData extends GuardianSummary {
+  national_id: string | null;
+  phone: string | null;
+}
+
+export interface GuardianContactData {
+  first_name: string;
+  last_name: string;
+  national_id: string;
+  email?: string;
+  phone: string;
+}
+
+export type GuardianAssignment =
+  | { party_id: number }
+  | { person: GuardianContactData };
+
+export async function getMemberGuardian(id: number): Promise<GuardianData | null> {
+  return apiClient(`/members/${id}/guardian`);
+}
+
+export async function assignGuardian(
+  id: number,
+  data: GuardianAssignment
+): Promise<MemberData> {
+  return apiClient(`/members/${id}/guardian`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateGuardian(
+  id: number,
+  data: GuardianContactData
+): Promise<MemberData> {
+  return apiClient(`/members/${id}/guardian`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function removeGuardian(id: number): Promise<MemberData> {
+  return apiClient(`/members/${id}/guardian`, { method: "DELETE" });
 }
 
 /** Which channels the member agrees to hear from the club on. Only `email` is

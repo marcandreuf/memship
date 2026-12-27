@@ -499,6 +499,7 @@ class TestAdminApproval:
             "to": "pending@examplee6e3b1.com",
             "first_name": "Test",
             "reason": "Not eligible",
+            "about_member_id": pending.id,
         }
 
     def test_approve_mail_names_google_for_an_account_without_a_password(self, client, db):

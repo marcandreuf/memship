@@ -507,6 +507,9 @@ class TestQueuedReminderTask:
         _patch_email_sent(monkeypatch, ok=True)
         reminder_id, payload = self._queued(db, "qt1")
         monkeypatch.setattr("app.db.session.SessionLocal", lambda: db)
+        # The send opens and closes a session of its own to look for a guardian;
+        # here that factory hands back the test session, which must stay open.
+        monkeypatch.setattr(db, "close", lambda: None)
 
         assert send_queued_reminder.run(reminder_id, payload) == "sent"
         row = db.get(ReceiptReminder, reminder_id)

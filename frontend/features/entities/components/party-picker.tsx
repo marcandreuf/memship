@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { usePartySearch } from "../hooks/use-entities";
 import type { PartySearchResult } from "../services/entities-api";
 
@@ -12,6 +13,15 @@ interface PartyPickerProps {
   value: PartySearchResult | null;
   onSelect: (party: PartySearchResult | null) => void;
   placeholder?: string;
+  /** Offer natural persons only, never a company or other entity. */
+  personsOnly?: boolean;
+  /** A party that may not be picked. */
+  excludeId?: number;
+  /**
+   * List the results in the flow of the form instead of floating over it. For a
+   * short dialog, which scrolls and clips a floating list.
+   */
+  inline?: boolean;
 }
 
 /**
@@ -19,7 +29,14 @@ interface PartyPickerProps {
  * Replaces the raw numeric party-ID inputs on the forms that address something
  * to a party (the mandate form first).
  */
-export function PartyPicker({ value, onSelect, placeholder }: PartyPickerProps) {
+export function PartyPicker({
+  value,
+  onSelect,
+  placeholder,
+  personsOnly = false,
+  excludeId,
+  inline = false,
+}: PartyPickerProps) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -31,7 +48,8 @@ export function PartyPicker({ value, onSelect, placeholder }: PartyPickerProps) 
     return () => clearTimeout(handle);
   }, [query]);
 
-  const { data: results = [], isLoading } = usePartySearch(debounced);
+  const { data = [], isLoading } = usePartySearch(debounced, personsOnly);
+  const results = data.filter((party) => party.id !== excludeId);
 
   // Close on a click anywhere else; onBlur would fire before an option's click.
   useEffect(() => {
@@ -82,8 +100,15 @@ export function PartyPicker({ value, onSelect, placeholder }: PartyPickerProps) 
         placeholder={placeholder ?? t("entities.partyPickerPlaceholder")}
         autoComplete="off"
       />
-      {open && debounced.trim().length > 0 && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover text-popover-foreground shadow-md">
+      {(inline || open) && debounced.trim().length > 0 && (
+        // An inline list stays open: closing it on an outside click would resize
+        // the dialog under the pointer and lose that click.
+        <div
+          className={cn(
+            "mt-1 w-full rounded-md border bg-popover text-popover-foreground",
+            !inline && "absolute z-50 shadow-md",
+          )}
+        >
           {isLoading ? (
             <p className="px-3 py-2 text-sm text-muted-foreground">{t("common.loading")}</p>
           ) : results.length === 0 ? (

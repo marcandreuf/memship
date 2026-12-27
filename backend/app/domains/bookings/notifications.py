@@ -37,6 +37,8 @@ class BookingNotification:
     payment: dict | None = None
     # A paid booking cancelled without keeping the payment owes it back.
     refund_due: bool = False
+    # Whose booking it is, so a minor's guardian is copied on the mail.
+    about_member_id: int | None = None
 
 
 class BookingNotifier(Protocol):
@@ -113,6 +115,7 @@ class EmailBookingNotifier:
                 late_cancellation_keeps_payment=note.late_cancellation_keeps_payment,
                 payment=note.payment,
                 refund_due=note.refund_due,
+                about_member_id=note.about_member_id,
             )
             send = lambda: send_booking_email_task.delay(**payload)  # noqa: E731
             if self._db is not None:

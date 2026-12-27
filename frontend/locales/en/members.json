@@ -1,5 +1,6 @@
 {
   "members": {
+    "minorBadge": "Minor",
     "typeAgeWarning": {
       "belowMin": "This member is {age} and {type} requires a minimum of {limit}. You can still assign it.",
       "aboveMax": "This member is {age} and {type} is capped at {limit}. You can still assign it.",
@@ -98,6 +99,25 @@
       "queueEmpty": "No registrations are waiting for review.",
       "emailUnconfirmed": "Email unconfirmed",
       "approveNeedsConfirmedEmail": "The applicant has to confirm their email address before the registration can be approved. Send them the link again, or confirm the address from their record."
+    },
+    "guardian": {
+      "title": "Legal guardian",
+      "phone": "Phone",
+      "help": "While the member is a minor, the guardian receives a copy of the emails about them. The guardian gets no account, and emails with sign-in links are never copied.",
+      "none": "No guardian recorded.",
+      "add": "Add guardian",
+      "change": "Change guardian",
+      "assignTitle": "Choose the guardian",
+      "editTitle": "Edit guardian details",
+      "mode": {
+        "existing": "Someone already on record",
+        "new": "New person"
+      },
+      "searchPlaceholder": "Search by name, national ID or email",
+      "removeConfirm": "Remove this guardian?",
+      "removeConfirmDescription": "They stop receiving copies of this member's emails. Their details stay on record.",
+      "ofAge": "This member is no longer a minor, so the guardian no longer receives copies.",
+      "noEmail": "The guardian has no email address, so no copies are sent."
     },
     "defaultType": "Default",
     "unconfirmedEmail": {

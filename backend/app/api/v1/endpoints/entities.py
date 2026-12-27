@@ -239,6 +239,7 @@ def update_entity_address(
 @parties_router.get("/search", response_model=list[PartySearchResult])
 def search_parties(
     q: str = Query(..., min_length=1, max_length=255),
+    persons_only: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_any_permission("members.read", "entities.read", "billing.read")
@@ -259,6 +260,8 @@ def search_parties(
     club_party_id = _club_party_id(db)
     if club_party_id is not None:
         query = query.filter(Party.id != club_party_id)
+    if persons_only:
+        query = query.filter(Party.kind == "person")
     parties = query.order_by(Party.display_name, Party.id).limit(10).all()
     return [
         {
