@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: 9dabde581eb3 -->
+<!-- source-hash: 57ca32fe71d1 -->
 
 # Resolució de problemes
 
@@ -201,7 +201,7 @@ Si no hi ha manera d'entrar amb aquest compte, posa el `sudo` allà on realment 
 fitxers al seu propietari després:
 
 ```bash
-MEMSHIP_VERSION=3.7.0
+MEMSHIP_VERSION=3.8.0
 MEMSHIP_APP=/srv/openmemship/app
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
