@@ -1,8 +1,9 @@
 """A minor's legal guardian: assigning one, and copying them on the mail (#708)."""
 
 import inspect
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -13,10 +14,12 @@ from app.core.clock import org_today
 from app.core.email import EmailOutcome, mail_about
 from app.core.security.jwt import create_access_token
 from app.core.security.password import hash_password
+from app.domains.activities.registration_service import _dispatch_registration_email
 from app.domains.auth.models import User
 from app.domains.billing.models import Receipt, ReceiptReminder
 from app.domains.billing.reminder_service import queue_reminder
 from app.domains.bookings.notifications import BookingNotification, EmailBookingNotifier
+from app.domains.bookings.service import _notification
 from app.domains.communications.models import Announcement, AnnouncementRecipient
 from app.domains.communications.service import send_announcement
 from app.domains.mailing.policy import CATALOG, GUARDIAN_COPY
@@ -667,6 +670,77 @@ class TestAMinorWithoutAnAddress:
 
         assert _booking_mail(child.id, to=GUARDIAN) is False
         assert outbox == []
+
+
+class TestAMinorWithAnAddress:
+    """Each kind of mail, through the code that really sends it. A minor with an
+    address of their own is the case that shows the dispatcher names the member:
+    without that the mail reaches the child and nobody else."""
+
+    @pytest.fixture
+    def child(self, db):
+        parent = _person(db, "Parent", email=GUARDIAN, age=40)
+        return _member(db, "Child", email=CHILD, guardian=parent)
+
+    def test_enrolment(self, db, child, outbox):
+        registration = SimpleNamespace(
+            member=child, member_id=child.id, status="confirmed", discounted_amount=None
+        )
+        activity = SimpleNamespace(name="Summer camp", starts_at=None, location=None)
+        task = email_tasks.send_registration_email_task
+
+        with patch.object(task, "delay") as delay:
+            _dispatch_registration_email(db, registration, activity, child)
+            db.commit()
+        task.run(**delay.call_args.kwargs)  # in a worker, after the commit
+
+        assert outbox == [CHILD, GUARDIAN]
+
+    def test_receipt_delivery(self, db, child, outbox):
+        receipt = _receipt(db, child)
+
+        with patch("app.domains.billing.pdf.generate_receipt_pdf", return_value=b"pdf"):
+            assert email_tasks.send_receipt_email_task.run(receipt.id) is True
+
+        assert outbox == [CHILD, GUARDIAN]
+
+    def test_payment_confirmation(self, db, child, outbox):
+        receipt = _receipt(db, child, status="paid", payment_date=org_today(db))
+
+        assert _send_payment_confirmation(db, receipt.id) is True
+        assert outbox == [CHILD, GUARDIAN]
+
+    def test_payment_reminder(self, db, child, outbox):
+        receipt = _receipt(db, child, status="overdue", due_date=org_today(db) - timedelta(days=9))
+
+        with patch("app.tasks.billing_tasks.send_queued_reminder.delay") as delay:
+            queue_reminder(db, receipt, "manual")
+            db.commit()
+        from app.tasks.billing_tasks import send_queued_reminder
+
+        assert send_queued_reminder.run(*delay.call_args.args) == "sent"
+        assert outbox == [CHILD, GUARDIAN]
+
+    def test_booking(self, db, child, outbox):
+        slot = SimpleNamespace(start_time=time(10), end_time=time(11), slot_date=org_today(db))
+        note = _notification(db, None, slot, SimpleNamespace(name="Court"), child)
+        task = email_tasks.send_booking_email_task
+
+        with patch.object(task, "delay", side_effect=lambda **kw: task.run(**kw)):
+            EmailBookingNotifier().send_confirmation(note)
+
+        assert outbox == [CHILD, GUARDIAN]
+
+    def test_a_password_reset_reaches_only_the_login_address(self, client, db, child, outbox):
+        login = "childs-login@example7d31c9.com"
+        db.add(User(party_id=child.party_id, email=login, password_hash="x"))
+        db.commit()
+
+        with patch("app.api.v1.endpoints.auth.mailing_enabled", return_value=True):
+            response = client.post("/api/v1/auth/password-reset-request", json={"email": login})
+
+        assert response.status_code == 200, response.text
+        assert outbox == [login]
 
 
 def test_every_member_mail_task_takes_the_member():
