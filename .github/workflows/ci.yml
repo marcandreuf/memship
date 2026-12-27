@@ -83,6 +83,9 @@ jobs:
               - 'tests/shell/**'
               - 'docker-compose.yml'
               - 'Caddyfile'
+              # test-manifest-delivery.sh compares these two with each other.
+              - '.github/workflows/build-images.yml'
+              - '.github/workflows/deploy.yml'
             docs:
               - 'docs/**'
               - 'scripts/check-docs-translations.sh'
