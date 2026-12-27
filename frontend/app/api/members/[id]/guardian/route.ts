@@ -15,4 +15,19 @@ async function forward(request: NextRequest, { params }: Context) {
   });
 }
 
-export { forward as GET, forward as PUT, forward as PATCH, forward as DELETE };
+// One declaration per method: check-proxy-routes reads only this form.
+export async function GET(request: NextRequest, context: Context) {
+  return forward(request, context);
+}
+
+export async function PUT(request: NextRequest, context: Context) {
+  return forward(request, context);
+}
+
+export async function PATCH(request: NextRequest, context: Context) {
+  return forward(request, context);
+}
+
+export async function DELETE(request: NextRequest, context: Context) {
+  return forward(request, context);
+}

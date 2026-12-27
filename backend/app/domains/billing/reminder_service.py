@@ -154,7 +154,7 @@ def _prepare_reminder(
     """
     member, person, org = _recipient(db, receipt)
     address = member_mail_address(db, member)
-    if person is None or not address:
+    if member is None or person is None or not address:
         raise ValueError("Member has no email address")
 
     locale = (org.locale if org else None) or "es"
