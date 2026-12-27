@@ -37,9 +37,10 @@ new_sandbox up-delivered
 write_env 2.13.0
 for name in $(not_delivered); do rm "$SANDBOX/scripts/$name"; done
 # The label as a release build writes it, from the whole repository.
+skip=()
+for name in $(not_in_manifest); do skip+=(! -name "$name"); done
 STUB_LABEL="$(cd "$REPO_ROOT" && for f in docker-compose.yml Caddyfile \
-    $(find scripts -type f $(for n in $(not_in_manifest); do printf '! -name %s ' "$n"; done) \
-        | LC_ALL=C sort); do
+    $(find scripts -type f "${skip[@]}" | LC_ALL=C sort); do
     printf '%s:%s ' "$f" "$(sha256sum <"$f" | cut -d' ' -f1)"
 done)"
 export STUB_LABEL
