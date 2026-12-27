@@ -116,12 +116,15 @@ jobs:
           # digest (#692): the refusal's job is to name which file is stale.
           # Sorted, so the same tree always produces the same label.
           #
+          # The three the Deploy workflow leaves off a server are left out here
+          # too: listing a file that is never delivered refuses every deploy.
+          #
           # The reader splits this on whitespace and then on ':', so a path
           # containing either is unparseable there and would turn every upgrade
           # into a refusal naming files that do not exist. Fail the build here
           # instead, where whoever added the file is still looking.
           DEPLOYMENT_PATHS="$(printf '%s\n' docker-compose.yml Caddyfile \
-            && find scripts -type f | LC_ALL=C sort)"
+            && find scripts -type f ! -name dev.sh ! -name release.sh ! -name pull-backup.sh | LC_ALL=C sort)"
           if printf '%s\n' "$DEPLOYMENT_PATHS" | grep -qE '[[:space:]:]'; then
             printf 'deployment manifest: a path contains whitespace or a colon:\n' >&2
             printf '%s\n' "$DEPLOYMENT_PATHS" | grep -E '[[:space:]:]' >&2

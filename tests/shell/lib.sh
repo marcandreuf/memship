@@ -107,7 +107,7 @@ skip_case() {
 sandbox_manifest() {
     local out="" f
     for f in docker-compose.yml Caddyfile $(cd "$SANDBOX" && find scripts -type f \
-            | LC_ALL=C sort); do
+            ! -name dev.sh ! -name release.sh ! -name pull-backup.sh | LC_ALL=C sort); do
         out="$out$f:$(sha256sum <"$SANDBOX/$f" | cut -d' ' -f1) "
     done
     printf '%s' "$out"
