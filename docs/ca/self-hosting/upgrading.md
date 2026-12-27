@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/upgrading.md -->
-<!-- source-hash: ac872f974f4d -->
+<!-- source-hash: 627e22830391 -->
 
 # Actualitzar
 
@@ -55,7 +55,7 @@ su - deploy                        # o bé: sudo -iu deploy
 Després, dues ordres encadenades. Refresca els fitxers del desplegament i aplica la versió:
 
 ```bash
-MEMSHIP_VERSION=3.7.0
+MEMSHIP_VERSION=3.8.0
 MEMSHIP_APP=/srv/openmemship/app          # wherever your install lives
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
