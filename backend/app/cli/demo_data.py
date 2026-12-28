@@ -31,6 +31,7 @@ from app.domains.billing.models import Concept, PaymentProvider, Receipt, SepaMa
 from app.domains.members.models import Member, MembershipType
 from app.domains.organizations.models import OrganizationSettings
 from app.domains.persons.models import BankAccount, Party, Person
+from app.domains.persons.service import set_primary_email_contact
 from app.domains.reminders.models import Reminder
 
 # Deterministic so the same demo dataset (and screenshots) reproduce every run.
@@ -118,7 +119,6 @@ def generate_members(
         person = Person(
             first_name=first,
             last_name=last,
-            email=f"demo{i}@{settings.SEED_EMAIL_DOMAIN}",
             gender=_rng.choice(GENDERS),
             date_of_birth=date(_rng.randint(1965, 2010), _rng.randint(1, 12), _rng.randint(1, 28)),
         )
@@ -131,6 +131,13 @@ def generate_members(
             person.payment_method = "direct_debit"
         db.add(person)
         db.flush()
+        # Through the contact, not onto the column (#717). `party.email` is a
+        # cache the trigger keeps equal to the primary email contact, so a demo
+        # member seeded with the column set was one email contact away from
+        # losing its address.
+        set_primary_email_contact(
+            db, person.party_id, f"demo{i}@{settings.SEED_EMAIL_DOMAIN}"
+        )
 
         member = Member(
             party_id=person.party_id,

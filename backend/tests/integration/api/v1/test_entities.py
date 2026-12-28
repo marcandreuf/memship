@@ -350,7 +350,16 @@ class TestEntityContacts:
         listed = client.get(
             f"/api/v1/parties/{created['id']}/contacts/", cookies=cookies
         )
-        assert [c["id"] for c in listed.json()] == [contact_id]
+        # The entity already holds one contact before this test adds any: its
+        # address, written as a primary email contact rather than straight onto
+        # `party.email` since #717. This used to assert the list was exactly the
+        # one contact added here, which was only true while entity creation left
+        # the contact table empty — the condition that erased addresses.
+        listed_ids = [c["id"] for c in listed.json()]
+        assert contact_id in listed_ids
+        assert len(listed_ids) == 2
+        primary = [c for c in listed.json() if c["is_primary"]]
+        assert [c["value"] for c in primary] == ["info@acme-sl.example"]
 
         resp = client.put(
             f"/api/v1/contacts/{contact_id}",
@@ -444,3 +453,95 @@ class TestPartySearch:
             "/api/v1/parties/search?q=algo", cookies=_auth_cookie(member_user)
         )
         assert resp.status_code == 403
+
+
+class TestAnEntityHoldsItsAddressInAContact:
+    """#717. Entity creation wrote `party.email` directly and created no
+    contact, so the column and the trigger's view disagreed from birth — and the
+    first email contact written for the entity nulled the column, erasing the
+    address. Recording a second address for a supplier lost the first.
+
+    The product's person-creating paths never had this: they build the party
+    without an address and then call `set_primary_email_contact`. Entities do
+    that now too, on create and on update.
+    """
+
+    @staticmethod
+    def _primary_email_contacts(db, party_id):
+        return (
+            db.query(Contact)
+            .filter(
+                Contact.party_id == party_id,
+                Contact.channel == "email",
+                Contact.is_primary.is_(True),
+            )
+            .all()
+        )
+
+    def test_creating_one_writes_the_contact_not_just_the_column(self, client, db):
+        admin = _create_user(db, suffix="ent-inv1")
+        response = client.post(
+            "/api/v1/entities/",
+            json=_entity_payload(email="supplier@acme-sl.example"),
+            cookies=_auth_cookie(admin),
+        )
+        assert response.status_code == 201, response.text
+        party_id = response.json()["id"]
+
+        contacts = self._primary_email_contacts(db, party_id)
+        assert len(contacts) == 1
+        assert contacts[0].value == "supplier@acme-sl.example"
+        assert db.get(Party, party_id).email == "supplier@acme-sl.example"
+
+    def test_a_secondary_address_does_not_erase_it(self, client, db):
+        """The reported symptom, end to end through the API."""
+        admin = _create_user(db, suffix="ent-inv2")
+        party_id = client.post(
+            "/api/v1/entities/",
+            json=_entity_payload(
+                national_id="B99887766", email="held@acme-sl.example"
+            ),
+            cookies=_auth_cookie(admin),
+        ).json()["id"]
+
+        work = db.query(ContactType).filter(ContactType.code == "email_work").first()
+        if work is None:
+            work = ContactType(
+                code="email_work", name="Work Email", channel="email",
+                is_active=True, display_order=5,
+            )
+            db.add(work)
+            db.flush()
+        db.add(
+            Contact(
+                party_id=party_id, contact_type_id=work.id,
+                value="accounts@acme-sl.example", is_primary=False,
+            )
+        )
+        db.flush()
+        db.expire_all()
+
+        assert db.get(Party, party_id).email == "held@acme-sl.example"
+
+    def test_updating_the_address_moves_the_contact(self, client, db):
+        admin = _create_user(db, suffix="ent-inv3")
+        party_id = client.post(
+            "/api/v1/entities/",
+            json=_entity_payload(
+                national_id="B11223344", email="before@acme-sl.example"
+            ),
+            cookies=_auth_cookie(admin),
+        ).json()["id"]
+
+        response = client.put(
+            f"/api/v1/entities/{party_id}",
+            json={"email": "after@acme-sl.example"},
+            cookies=_auth_cookie(admin),
+        )
+        assert response.status_code == 200, response.text
+        db.expire_all()
+
+        contacts = self._primary_email_contacts(db, party_id)
+        assert len(contacts) == 1
+        assert contacts[0].value == "after@acme-sl.example"
+        assert db.get(Party, party_id).email == "after@acme-sl.example"

@@ -26,6 +26,7 @@ from app.domains.persons.entity_schemas import (
     PartySearchResult,
 )
 from app.domains.persons.models import Address, Party, PartyKind
+from app.domains.persons.service import set_primary_email_contact
 
 router = APIRouter(prefix="/entities", tags=["entities"])
 parties_router = APIRouter(prefix="/parties", tags=["entities"])
@@ -141,9 +142,17 @@ def create_entity(
         display_name=data.name,
         legal_name=data.legal_name,
         national_id=data.national_id,
-        email=data.email,
     )
     db.add(party)
+    db.flush()
+    # Through the contact, not onto the column. `party.email` is a cache the
+    # trigger keeps equal to the party's primary email contact, and a party with
+    # no primary contact resolves to NULL — so writing the column directly left
+    # an entity one contact away from losing its address, because the first
+    # email contact written for it recomputed the cache from a table holding no
+    # primary row (#717). The person-creating paths have always done it this
+    # way; entities did not.
+    set_primary_email_contact(db, party.id, data.email)
     db.commit()
     db.refresh(party)
     return _entity_to_dict(party)
@@ -163,6 +172,11 @@ def update_entity(
         _validate_kind(db, update_data["kind"])
     if "name" in update_data:
         party.display_name = update_data.pop("name")
+    # Same reason as on create: an address change is a write to the contact, and
+    # the trigger moves the cache. `setattr` on the column would put the two out
+    # of step until the next contact write silently resolved it (#717).
+    if "email" in update_data:
+        set_primary_email_contact(db, party.id, update_data.pop("email"))
     for key, value in update_data.items():
         setattr(party, key, value)
     db.commit()
