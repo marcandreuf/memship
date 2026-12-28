@@ -122,6 +122,56 @@ def require_approved_member(current_user: User = Depends(get_current_user)) -> U
     return current_user
 
 
+def require_consents_accepted(
+    current_user: User = Depends(require_approved_member),
+    db: Session = Depends(get_db),
+) -> User:
+    """Block members who still owe an answer to one of the club's required documents.
+
+    Stacked on ``require_approved_member`` rather than beside it, so a member who
+    is both pending approval and short of an acceptance is told about the
+    approval first — the one they cannot act on themselves.
+
+    What stays reachable is ruling 8.6: the member's own profile and the club's
+    published documents. That exemption is not politeness. A member cannot give
+    an informed acceptance to documents the gate stops them opening, and a club
+    that publishes its statutes on a portal route would otherwise have the
+    landing link to pages this dependency blocks. It is expressed by which
+    routers carry this dependency in ``api/v1/api.py``, the same way the
+    approval gate is.
+
+    Staff pass, as does any user with no member record — a consent is the
+    member's to give, and a staff account created directly has no member to give
+    it. This mirrors ``require_approved_member`` deliberately: two gates that
+    disagree about who is exempt would be a permission bypass waiting to be
+    found.
+    """
+    from app.core.authorization import is_staff, resolve_permissions
+    from app.domains.consents.service import (
+        describe_outstanding,
+        outstanding_required_documents,
+    )
+
+    if is_staff(resolve_permissions(current_user)):
+        return current_user
+
+    member = current_user.person.member if current_user.person else None
+    if member is None:
+        return current_user
+
+    outstanding = outstanding_required_documents(db, member.id)
+    if outstanding:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "consents_outstanding",
+                "documents": describe_outstanding(outstanding),
+            },
+        )
+
+    return current_user
+
+
 def get_optional_user(
     access_token: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
