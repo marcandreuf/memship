@@ -269,9 +269,10 @@ def _send_payment_confirmation(db: Session, receipt_id: int) -> bool:
     paid. Nothing about the mandate or the account it was collected from; a
     member does not expect their bank details in an inbox.
     """
-    from app.core.email import send_payment_confirmation_email
+    from app.core.email import mail_about, send_payment_confirmation_email
     from app.domains.billing.models import Receipt
     from app.domains.billing.pdf import PAYMENT_METHOD_LABELS
+    from app.domains.members.guardian import member_mail_address
     from app.domains.members.models import Member
     from app.domains.organizations.models import OrganizationSettings
     from app.domains.persons.models import Person
@@ -290,7 +291,8 @@ def _send_payment_confirmation(db: Session, receipt_id: int) -> bool:
     person = (
         db.query(Person).filter(Person.party_id == member.party_id).first() if member else None
     )
-    if not person or not person.email:
+    address = member_mail_address(db, member)
+    if not person or not address:
         logger.warning(f"No email for the payer of receipt {receipt_id}")
         return False
 
@@ -298,19 +300,20 @@ def _send_payment_confirmation(db: Session, receipt_id: int) -> bool:
     locale = (org.locale if org else None) or "es"
     labels = PAYMENT_METHOD_LABELS.get(locale, PAYMENT_METHOD_LABELS["es"])
 
-    return send_payment_confirmation_email(
-        to=person.email,
-        member_name=" ".join(filter(None, [person.first_name, person.last_name]))
-        or person.email,
-        receipt_number=receipt.receipt_number,
-        description=receipt.description,
-        amount=f"{receipt.total_amount:.2f}",
-        currency=(org.currency if org else None) or "EUR",
-        payment_date=receipt.payment_date.isoformat() if receipt.payment_date else "",
-        org_name=(org.name if org else None) or "Memship",
-        payment_method_label=labels.get(receipt.payment_method),
-        locale=locale,
-    )
+    with mail_about(member.id):
+        return send_payment_confirmation_email(
+            to=address,
+            member_name=" ".join(filter(None, [person.first_name, person.last_name]))
+            or address,
+            receipt_number=receipt.receipt_number,
+            description=receipt.description,
+            amount=f"{receipt.total_amount:.2f}",
+            currency=(org.currency if org else None) or "EUR",
+            payment_date=receipt.payment_date.isoformat() if receipt.payment_date else "",
+            org_name=(org.name if org else None) or "Memship",
+            payment_method_label=labels.get(receipt.payment_method),
+            locale=locale,
+        )
 
 
 @celery.task(bind=True, max_retries=3, default_retry_delay=60)

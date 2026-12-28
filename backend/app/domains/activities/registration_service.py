@@ -37,6 +37,7 @@ from app.domains.activities.models import (
 )
 from app.domains.activities.pricing import member_can_hold_price
 from app.domains.billing.payment_instructions import transfer_reference
+from app.domains.members.guardian import member_mail_address
 from app.domains.members.models import Member
 from app.domains.organizations.service import org_locale
 
@@ -945,10 +946,10 @@ def _promote_from_waitlist(
 # afterwards left the member told about a registration that never existed.
 # The task takes the payload explicitly and never re-reads the row.
 
-def _get_member_email(registration: Registration) -> str | None:
-    """Get the member's email address from the registration."""
+def _get_member_email(db: Session, registration: Registration) -> str | None:
+    """Where mail about this registration's member is addressed."""
     try:
-        return registration.member.person.email
+        return member_mail_address(db, registration.member)
     except (AttributeError, TypeError):
         return None
 
@@ -985,12 +986,13 @@ def _dispatch_registration_email(
     """Queue the registration confirmation email for after commit."""
     try:
         from app.tasks.email_tasks import send_registration_email_task
-        email = _get_member_email(registration) or (member.person.email if member.person else None)
+        email = _get_member_email(db, registration) or member_mail_address(db, member)
         if not email:
             return
         name = _get_member_name(registration) or (member.person.first_name if member.person else "")
         payload = dict(
             to=email,
+            about_member_id=member.id,
             member_name=name,
             activity_name=activity.name,
             status=registration.status,
@@ -1021,12 +1023,13 @@ def _dispatch_late_payment_refund_email(
 
         member = registration.member
         person = member.person if member else None
-        email = _get_member_email(registration) or (person.email if person else None)
+        email = _get_member_email(db, registration)
         if not email:
             return
         org = db.query(OrganizationSettings).filter(OrganizationSettings.id == 1).first()
         payload = dict(
             to=email,
+            about_member_id=member.id if member else None,
             member_name=_get_member_name(registration) or (person.first_name if person else ""),
             activity_name=activity.name,
             amount=f"{receipt.total_amount:.2f}",
@@ -1057,12 +1060,13 @@ def _dispatch_pending_payment_email(
     try:
         from app.tasks.email_tasks import send_pending_payment_email_task
 
-        email = _get_member_email(registration) or (member.person.email if member.person else None)
+        email = _get_member_email(db, registration) or member_mail_address(db, member)
         if not email or receipt is None:
             return
         locale = org_locale(db)
         payload = dict(
             to=email,
+            about_member_id=member.id,
             member_name=_get_member_name(registration) or (member.person.first_name if member.person else ""),
             activity_name=activity.name,
             locale=locale,
@@ -1115,12 +1119,13 @@ def _dispatch_deadline_reminder_email(
     try:
         from app.tasks.email_tasks import send_deadline_reminder_email_task
 
-        email = _get_member_email(registration)
+        email = _get_member_email(db, registration)
         if not email:
             return
         locale = org_locale(db)
         payload = dict(
             to=email,
+            about_member_id=registration.member_id,
             member_name=_get_member_name(registration),
             activity_name=activity.name,
             locale=locale,
@@ -1138,11 +1143,12 @@ def _dispatch_unpaid_cancellation_email(
     try:
         from app.tasks.email_tasks import send_unpaid_cancellation_email_task
 
-        email = _get_member_email(registration)
+        email = _get_member_email(db, registration)
         if not email:
             return
         payload = dict(
             to=email,
+            about_member_id=registration.member_id,
             member_name=_get_member_name(registration),
             activity_name=activity.name,
             locale=org_locale(db),
@@ -1170,11 +1176,12 @@ def _dispatch_cancellation_email(
     """Queue the cancellation email for after commit."""
     try:
         from app.tasks.email_tasks import send_cancellation_email_task
-        email = _get_member_email(registration)
+        email = _get_member_email(db, registration)
         if not email:
             return
         payload = dict(
             to=email,
+            about_member_id=registration.member_id,
             member_name=_get_member_name(registration),
             activity_name=activity.name,
             locale=org_locale(db),
@@ -1192,11 +1199,12 @@ def _dispatch_promotion_email(
     """Queue the "you're in" email for a promotion confirmed at once."""
     try:
         from app.tasks.email_tasks import send_promotion_email_task
-        email = _get_member_email(registration)
+        email = _get_member_email(db, registration)
         if not email:
             return
         payload = dict(
             to=email,
+            about_member_id=registration.member_id,
             member_name=_get_member_name(registration),
             activity_name=activity.name,
             activity_date=activity.starts_at.strftime("%d/%m/%Y") if activity.starts_at else None,

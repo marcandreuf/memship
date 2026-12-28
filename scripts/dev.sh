@@ -76,6 +76,16 @@ backend_logs() {
     docker compose -f "$BACKEND_COMPOSE" logs -f api
 }
 
+# running_service <service> — is that compose service up? The service name,
+# exactly, and from `--services` rather than the table: `ps --status running`
+# prints container names, images and a SERVICE column, so `grep celery` matched
+# `memship-celery-beat` and reported the worker as running when only beat was
+# (#694). Both celery helpers below go through here so they cannot drift apart.
+running_service() {
+    docker compose -f "$BACKEND_COMPOSE" ps --status running --services 2>/dev/null \
+        | grep -qx "$1"
+}
+
 # --- Celery Worker ---
 
 worker_start() {
@@ -92,7 +102,7 @@ worker_stop() {
 
 worker_status() {
     echo -e "${BOLD}Celery Worker:${NC}"
-    if docker compose -f "$BACKEND_COMPOSE" ps --status running 2>/dev/null | grep -q "celery"; then
+    if running_service "celery-worker"; then
         echo -e "  ${GREEN}+${NC} Running"
     else
         echo -e "  ${RED}x${NC} Not running"
@@ -119,7 +129,7 @@ beat_stop() {
 
 beat_status() {
     echo -e "${BOLD}Celery Beat:${NC}"
-    if docker compose -f "$BACKEND_COMPOSE" ps --status running 2>/dev/null | grep -q "celery-beat"; then
+    if running_service "celery-beat"; then
         echo -e "  ${GREEN}+${NC} Running"
     else
         echo -e "  ${RED}x${NC} Not running"

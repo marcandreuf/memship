@@ -122,6 +122,11 @@ else
     printf '        (mode check skipped: this filesystem does not store permissions)\n'
 fi
 [ -f "$SANDBOX/POST-INSTALL.md" ] || fail "POST-INSTALL.md was not written"
+# Which account owns the deployment decides whether the next release refresh
+# half-applies, and this file is the one artefact left on the server that can
+# still answer it a year later (#692).
+grep -q "Owned by.*\`${USER:-$(id -un)}\`" "$SANDBOX/POST-INSTALL.md" \
+    || fail "POST-INSTALL.md does not record the account that owns the deployment"
 # No secret may reach this output: install.sh also runs from a deploy pipeline
 # whose log can be public.
 for var in SECRET_KEY MEMSHIP_SECRET_KEY DB_PASSWORD; do

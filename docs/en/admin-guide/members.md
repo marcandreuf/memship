@@ -1,5 +1,5 @@
 <!-- source: es/admin-guide/members.md -->
-<!-- source-hash: 499db6850771 -->
+<!-- source-hash: f4bf1b2cfcfa -->
 
 # Members
 
@@ -67,8 +67,38 @@ for example, to send [communications](communications.md) to a specific audience.
 
 ## Minors and guardians
 
-Memship supports minor members with an associated guardian, for clubs with children's or youth
-sections.
+Memship supports minor members with an associated **legal guardian**, for clubs with children's or
+youth sections. Being a guardian **gives no account**: it records who is responsible for the minor,
+and adds a second address that receives the emails about them. Signing in to the portal still uses
+the member's own account, which in many clubs a parent operates.
+
+A member is a minor while, going by their date of birth, they have not turned 18 on today's date in
+the club's timezone. Nothing needs editing when they do.
+Until then their record and the member list mark them with a **Minor** label.
+
+### Assigning a guardian
+
+On a minor's record, open the **Legal guardian** tab (you need permission to edit members):
+
+- **Someone already on record**: choose an existing person, member or not.
+- **New person**: first name, last name, national ID, email and phone. Creating a guardian does
+  **not** make them a member, and they are not counted as one.
+
+The same tab lets you correct their details, change them or remove them. A guardian must be a natural
+person, not the member themselves, and not a minor. Each minor has one guardian, and the same person
+can be the guardian of several siblings.
+
+### Which emails the guardian receives
+
+They receive a copy of the emails about the minor: registrations, bookings, receipts, payment
+confirmations and reminders, and announcements. If both have the same address, one message is sent.
+
+- If the minor **has no email of their own**, those emails go to the guardian.
+- Emails that give access to the account (verification, password reset, invitation, registration
+  approved) are **never** copied or redirected to the guardian.
+- If email is switched off on the minor's record, optional emails reach neither of them. Mandatory and
+  operational emails are still sent.
+- When the member turns 18, the copies stop. The guardian stays on the record until you remove them.
 
 ## Audit
 

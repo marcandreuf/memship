@@ -47,6 +47,70 @@ assert_says "unknown option: --no-such-flag"
 done_case
 
 
+# ------------------------------------------------------ ownership preflight
+
+it "refuses when the deployment directory is not this account's to write"
+# The condition that decides whether step one of the upgrade — the pasted
+# `curl … | tar` — worked at all. tar writes the subtrees the caller owns and
+# skips the rest, leaving a tree carrying two releases at once.
+running_instance up-owner 2.13.0
+STUB_FOREIGN="deployowner $SANDBOX/scripts/push-backup.sh" \
+    run_script scripts/upgrade.sh 2.14.0
+assert_status 1
+assert_says "is not this account's to write"
+assert_says "owned by 'deployowner'"
+assert_says "su - deployowner"
+assert_says "sudo in front of the curl does not help"
+assert_says "--skip-owner-check"
+# Before every other check, so the operator is told the one thing that explains
+# all the others. Nothing has been asked of docker at all.
+assert_not_called 'compose'
+done_case
+
+
+it "looks at the whole tree, not just the top directory"
+# `[ -w "$REPO_ROOT" ]` passes on exactly the mixed-ownership tree that produces
+# a partial extract: a writable top directory over unwritable subtrees.
+running_instance up-owner-walk 2.13.0
+STUB_FOREIGN="deployowner $SANDBOX/scripts/push-backup.sh" \
+    run_script scripts/upgrade.sh 2.14.0
+assert_status 1
+assert_called "find $SANDBOX .* ! -user"
+done_case
+
+
+it "refuses root by the same comparison, and says why it is refused"
+if [ "$(id -u)" -eq 0 ]; then
+    running_instance up-owner-root 2.13.0
+    STUB_FOREIGN="deployowner $SANDBOX/Caddyfile" run_script scripts/upgrade.sh 2.14.0
+    assert_status 1
+    assert_says "you are 'root'"
+    assert_says "leaves root-owned files"
+    done_case
+else
+    skip_case "this suite is not running as root, which is the normal case"
+fi
+
+
+it "says nothing to answer for when the tree is all one account's"
+running_instance up-owner-ok 2.13.0
+STUB_HEALTH_VERSION=2.14.0 run_script scripts/upgrade.sh 2.14.0
+assert_status 0
+assert_says "throughout"
+assert_silent_about "not this account's to write"
+done_case
+
+
+it "lets --skip-owner-check through, for deliberately mixed ownership"
+running_instance up-owner-skip 2.13.0
+STUB_FOREIGN="deployowner $SANDBOX/Caddyfile" STUB_HEALTH_VERSION=2.14.0 \
+    run_script scripts/upgrade.sh 2.14.0 --skip-owner-check
+assert_status 0
+assert_silent_about "not this account's to write"
+assert_called 'compose up -d'
+done_case
+
+
 # ------------------------------------------------------------- downgrade guard
 
 it "refuses to go backwards between two releases"
@@ -262,6 +326,32 @@ assert_says "--skip-file-check"
 # Before the snapshot, so a missed refresh leaves no dump behind.
 assert_not_called 'pg_dump'
 assert_not_called 'compose up'
+done_case
+
+
+it "names a stale file under scripts/, which ships beside the images too"
+# POST-INSTALL.md has cron run ./scripts/push-backup.sh out of this directory,
+# so a refresh that half-applied leaves the backup path at a different release
+# from the stack it is backing up, indefinitely (#692).
+running_instance up-stale-scripts 2.13.0
+printf '\n# left over from the previous release\n' >>"$SANDBOX/scripts/push-backup.sh"
+run_script scripts/upgrade.sh 2.14.0
+assert_status 1
+assert_says "stale: scripts/push-backup.sh"
+assert_not_called 'pg_dump'
+assert_not_called 'compose up'
+done_case
+
+
+it "names this script itself when it is the stale one"
+# scripts/upgrade.sh is in the manifest, so this judges its own freshness. That
+# is the point: the copy running is the previous release's, which is what a
+# refresh that half-applied leaves behind.
+running_instance up-stale-self 2.13.0
+printf '\n# left over from the previous release\n' >>"$SANDBOX/scripts/upgrade.sh"
+run_script scripts/upgrade.sh 2.14.0
+assert_status 1
+assert_says "stale: scripts/upgrade.sh"
 done_case
 
 

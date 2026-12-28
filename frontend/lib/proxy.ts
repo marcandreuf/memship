@@ -47,9 +47,11 @@ export function apiRequestHeaders(
  * the headers the browser has a use for.
  */
 export async function apiResponse(res: Response): Promise<NextResponse> {
-  const data = await res.json().catch(() => null);
+  // `undefined` means there was no JSON body. A body of `null` is an answer
+  // ("no guardian") and has to reach the browser as one.
+  const data = await res.json().catch(() => undefined);
   const response =
-    data === null
+    data === undefined
       ? new NextResponse(null, { status: res.status })
       : NextResponse.json(data, { status: res.status });
   for (const name of RESPONSE_HEADERS) {

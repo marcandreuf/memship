@@ -97,6 +97,7 @@
     "status": "Estado",
     "joinedAt": "Socio desde",
     "language": "Idioma",
+    "languageHelp": "El idioma en el que ves el portal en este navegador.",
     "preferences": "Preferencias",
     "editProfile": "Editar perfil",
     "phone": "Teléfono",
@@ -161,6 +162,12 @@
     }
   },
   "apiErrors": {
+    "member_not_minor": "Solo un menor puede tener tutor legal.",
+    "guardian_is_member": "Un socio no puede ser su propio tutor.",
+    "guardian_not_person": "El tutor debe ser una persona, no una entidad.",
+    "guardian_is_minor": "El tutor no puede ser menor de edad.",
+    "guardian_keeps_email": "Este tutor tiene una cuenta, así que no se puede quitar su correo.",
+    "no_phone_type": "No hay configurado un tipo de contacto de teléfono, así que no se puede guardar el teléfono.",
     "account_locked": "Esta cuenta está bloqueada. Desbloquéala primero.",
     "activity_full": "La actividad está completa y no tiene lista de espera.",
     "auto_cancel_needs_emails": "Para activar la cancelación automática, antes deben estar activados estos correos: {templates}.",

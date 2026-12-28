@@ -26,6 +26,7 @@ UPGRADE="scripts/upgrade.sh"
 PUSH="scripts/push-backup.sh"
 RESTORE="scripts/db-restore.sh"
 DOCTOR="scripts/doctor.sh"
+DEV="scripts/dev.sh"
 
 survivors=0
 checked=0
@@ -88,6 +89,18 @@ mutate "$UPGRADE" "checks that could not run count as checks that passed" \
 
 mutate "$UPGRADE" "stale deployment files are reported and allowed" \
     's/^        \*)  printf .\\nUpgrade stopped: the deployment files/        99) printf '"'"'\\nUpgrade stopped: the deployment files/'
+
+mutate "$UPGRADE" "only the first manifest entry is compared" \
+    's/^    for entry in \$manifest; do$/    for entry in ${manifest%% *}; do/'
+
+mutate "$UPGRADE" "the ownership preflight never refuses" \
+    's/^    if \[ -n "\$FOREIGN" \]; then$/    if [ -n "" ]; then/'
+
+mutate "$UPGRADE" "the ownership preflight is skipped for everyone" \
+    's/^if \[ "\$SKIP_OWNER_CHECK" -eq 0 \]; then$/if [ "$SKIP_OWNER_CHECK" -eq 9 ]; then/'
+
+mutate "$UPGRADE" "the ownership preflight tests the top directory, not the tree" \
+    's|^    FOREIGN="\$(foreign_owned)"$|    FOREIGN=""; [ -w "$REPO_ROOT" ] \|\| FOREIGN="somebody $REPO_ROOT"|'
 
 mutate "$UPGRADE" "a missing .env setting no longer refuses over IMAGE_TAG" \
     "s/            \*' IMAGE_TAG '\*)/            *' NOTHING_AT_ALL '*)/"
@@ -172,6 +185,14 @@ mutate "$DOCTOR" "restart churn is never reported" \
 
 mutate "$DOCTOR" "a dump that stopped being written is never called stale" \
     's/^        if \[ "\$dump_age_days" -gt "\$MAX_DUMP_AGE_DAYS" \]; then$/        if [ "$dump_age_days" -gt 99999 ]; then/'
+mutate "$DEV" "the worker status greps the ps table for celery again, so beat answers for it" \
+    's@if running_service "celery-worker"; then@if docker compose -f "$BACKEND_COMPOSE" ps --status running 2>/dev/null | grep -q "celery"; then@'
+
+mutate "$DEV" "the beat status asks about the worker" \
+    's@if running_service "celery-beat"; then@if running_service "celery-worker"; then@'
+
+mutate "$DEV" "the service check reads the ps table instead of the service list" \
+    's@ps --status running --services@ps --status running@'
 
 printf '\n%s mutations, %s survived\n' "$checked" "$survivors"
 [ "$survivors" -eq 0 ]

@@ -42,6 +42,10 @@ from app.domains.bookings.models import (  # noqa: F401
     Space,
     SpaceSlot,
 )
+from app.domains.consents.models import (  # noqa: F401
+    ConsentDocument,
+    MemberConsent,
+)
 
 config = context.config
 

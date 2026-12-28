@@ -1,5 +1,6 @@
 {
   "members": {
+    "minorBadge": "Menor",
     "typeAgeWarning": {
       "belowMin": "Aquest soci té {age} anys i {type} exigeix un mínim de {limit}. Pots assignar-lo igualment.",
       "aboveMax": "Aquest soci té {age} anys i {type} està limitat a {limit}. Pots assignar-lo igualment.",
@@ -99,6 +100,25 @@
       "emailUnconfirmed": "Correu sense confirmar",
       "approveNeedsConfirmedEmail": "El sol·licitant ha de confirmar la seva adreça de correu abans de poder aprovar l'alta. Reenvia-li l'enllaç, o confirma l'adreça des de la seva fitxa."
     },
+    "guardian": {
+      "title": "Tutor legal",
+      "phone": "Telèfon",
+      "help": "Mentre el soci sigui menor, el tutor rep una còpia dels correus sobre ell. El tutor no té compte, i els correus amb enllaços d'accés no es copien mai.",
+      "none": "No hi ha cap tutor registrat.",
+      "add": "Afegir tutor",
+      "change": "Canviar tutor",
+      "assignTitle": "Triar tutor",
+      "editTitle": "Editar les dades del tutor",
+      "mode": {
+        "existing": "Algú ja registrat",
+        "new": "Persona nova"
+      },
+      "searchPlaceholder": "Cercar per nom, DNI/NIE o correu",
+      "removeConfirm": "Treure aquest tutor?",
+      "removeConfirmDescription": "Deixarà de rebre còpia dels correus d'aquest soci. Les seves dades es conserven.",
+      "ofAge": "Aquest soci ja no és menor, així que el tutor ja no rep còpies.",
+      "noEmail": "El tutor no té correu, així que no se li envien còpies."
+    },
     "defaultType": "Per defecte",
     "unconfirmedEmail": {
       "title": "Correu sense confirmar: aquest soci no pot accedir",
@@ -108,6 +128,14 @@
       "resend": "Reenviar l'enllaç",
       "resent": "Enllaç de confirmació enviat. El soci té 24 hores per fer-lo servir.",
       "resendFailed": "El proveïdor de correu no ha acceptat el missatge. Revisa Configuració → Integracions → Correu, o confirma l'adreça tu mateix."
+    },
+    "noAccount": {
+      "title": "Sense compte: aquest soci no pot accedir",
+      "description": "El va donar d'alta un administrador, així que no té compte ni manera de crear-lo pel seu compte. Convida'l i rebrà un enllaç per triar la contrasenya; el compte s'uneix a aquesta fitxa, sense duplicar el soci.",
+      "noAddress": "El va donar d'alta un administrador i no té adreça de correu a la fitxa, així que no se'l pot convidar. Afegeix una adreça a Dades de contacte si vols donar-li accés.",
+      "invite": "Convidar a crear el compte",
+      "invited": "Invitació enviada. El soci té set dies per fer-la servir.",
+      "invitedNoTransport": "Invitació creada, però el club no té el correu configurat. Copia l'enllaç des de Configuració → Comptes i passa-l'hi tu."
     }
   }
 }

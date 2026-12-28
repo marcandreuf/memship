@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#
+# find, real in every respect but one. upgrade.sh's ownership preflight asks
+# whether any file in the deployment directory belongs to somebody else, and a
+# test running as an ordinary user cannot create a file owned by another
+# account to answer that with — the one guard whose failure path needs either a
+# second account or a lie. So that one probe is answered from a knob and
+# everything else defers to the real find, which db-backup.sh's pruning and the
+# upgrade disk check both need to get the truth from.
+#
+#   STUB_FOREIGN   the '%u %p' line the probe should report: the owner and the
+#                  path find would have printed. Unset → the probe finds
+#                  nothing, which is a deployment whose tree is all one
+#                  account's, and is what every case that is not about
+#                  ownership wants.
+
+set -u
+
+[ -z "${STUB_LOG:-}" ] || printf 'find %s\n' "$*" >>"$STUB_LOG"
+
+# `! -user` is the ownership probe and nothing else in these scripts uses it.
+case " $* " in
+    *" ! -user "*)
+        [ -z "${STUB_FOREIGN:-}" ] || printf '%s\n' "$STUB_FOREIGN"
+        exit 0 ;;
+esac
+
+for real in /usr/bin/find /bin/find; do
+    [ -x "$real" ] && exec "$real" "$@"
+done
+printf 'find: no real find to defer to\n' >&2
+exit 1

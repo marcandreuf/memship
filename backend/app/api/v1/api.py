@@ -2,7 +2,10 @@
 
 from fastapi import APIRouter, Depends
 
-from app.core.security.dependencies import require_approved_member
+from app.core.security.dependencies import (
+    require_approved_member,
+    require_consents_accepted,
+)
 from app.api.v1.endpoints import (
     activities,
     activity_attachments,
@@ -43,37 +46,53 @@ from app.api.v1.endpoints import (
     webhooks,
 )
 
-# Routers closed to members whose registration is still awaiting admin approval.
+# Routers closed to members whose registration is still awaiting admin approval,
+# and to members who still owe an answer to one of the club's required documents.
 # Deliberately NOT applied to: auth (login/verify/resend/logout/me), settings
 # (portal branding for the shell), members (its own guards; self-service profile
 # must stay reachable so a pending applicant can review their data), health and
 # webhooks (unauthenticated by design).
-_approved_only = [Depends(require_approved_member)]
+#
+# The two gates carry the same exemptions, and that is not a coincidence that
+# can be allowed to drift. #690 ruling 8.6 keeps the member's own profile and the
+# club's published documents reachable behind the consent gate, and `members` is
+# already outside this list for the approval gate; the exempt sets coincide
+# exactly. A router added later that needs one gate and not the other needs its
+# own list and a stated reason, not a quiet omission from this one.
+#
+# `require_consents_accepted` depends on `require_approved_member`, so naming
+# both here is belt-and-braces rather than a second query: FastAPI caches a
+# dependency per request, and the approval refusal is the one a member cannot
+# act on themselves, so it has to be reported first.
+_member_gates = [
+    Depends(require_approved_member),
+    Depends(require_consents_accepted),
+]
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(auth.router)
-api_router.include_router(activities.router, dependencies=_approved_only)
-api_router.include_router(activity_attachments.router, dependencies=_approved_only)
-api_router.include_router(activity_attachments.upload_router, dependencies=_approved_only)
-api_router.include_router(activity_cover_image.router, dependencies=_approved_only)
-api_router.include_router(activity_consents.router, dependencies=_approved_only)
-api_router.include_router(activity_modalities.router, dependencies=_approved_only)
-api_router.include_router(activity_prices.router, dependencies=_approved_only)
-api_router.include_router(discount_codes.router, dependencies=_approved_only)
-api_router.include_router(discount_codes.validate_router, dependencies=_approved_only)
-api_router.include_router(groups.router, dependencies=_approved_only)
+api_router.include_router(activities.router, dependencies=_member_gates)
+api_router.include_router(activity_attachments.router, dependencies=_member_gates)
+api_router.include_router(activity_attachments.upload_router, dependencies=_member_gates)
+api_router.include_router(activity_cover_image.router, dependencies=_member_gates)
+api_router.include_router(activity_consents.router, dependencies=_member_gates)
+api_router.include_router(activity_modalities.router, dependencies=_member_gates)
+api_router.include_router(activity_prices.router, dependencies=_member_gates)
+api_router.include_router(discount_codes.router, dependencies=_member_gates)
+api_router.include_router(discount_codes.validate_router, dependencies=_member_gates)
+api_router.include_router(groups.router, dependencies=_member_gates)
 api_router.include_router(members.router)
-api_router.include_router(member_card.router, dependencies=_approved_only)
-api_router.include_router(member_photo.router, dependencies=_approved_only)
-api_router.include_router(membership_types.router, dependencies=_approved_only)
-api_router.include_router(membership_purchase.router, dependencies=_approved_only)
-api_router.include_router(donations.router, dependencies=_approved_only)
-api_router.include_router(persons.router, dependencies=_approved_only)
-api_router.include_router(registrations.router, dependencies=_approved_only)
-api_router.include_router(reminders.router, dependencies=_approved_only)
-api_router.include_router(seats.router, dependencies=_approved_only)
-api_router.include_router(reports.router, dependencies=_approved_only)
+api_router.include_router(member_card.router, dependencies=_member_gates)
+api_router.include_router(member_photo.router, dependencies=_member_gates)
+api_router.include_router(membership_types.router, dependencies=_member_gates)
+api_router.include_router(membership_purchase.router, dependencies=_member_gates)
+api_router.include_router(donations.router, dependencies=_member_gates)
+api_router.include_router(persons.router, dependencies=_member_gates)
+api_router.include_router(registrations.router, dependencies=_member_gates)
+api_router.include_router(reminders.router, dependencies=_member_gates)
+api_router.include_router(seats.router, dependencies=_member_gates)
+api_router.include_router(reports.router, dependencies=_member_gates)
 api_router.include_router(settings.router)
 api_router.include_router(roles.permissions_router)
 api_router.include_router(roles.router)
@@ -90,24 +109,24 @@ api_router.include_router(invitations.invitations_router)
 api_router.include_router(invitations.public_invitations_router)
 api_router.include_router(roles.users_router)
 api_router.include_router(logo.router)
-api_router.include_router(contacts.router, dependencies=_approved_only)
-api_router.include_router(contacts.party_router, dependencies=_approved_only)
-api_router.include_router(contacts.detail_router, dependencies=_approved_only)
-api_router.include_router(contacts.types_router, dependencies=_approved_only)
-api_router.include_router(entities.router, dependencies=_approved_only)
-api_router.include_router(entities.parties_router, dependencies=_approved_only)
-api_router.include_router(payment_providers.router, dependencies=_approved_only)
-api_router.include_router(mandates.member_router, dependencies=_approved_only)
-api_router.include_router(mandates.router, dependencies=_approved_only)
-api_router.include_router(remittances.router, dependencies=_approved_only)
-api_router.include_router(receipts.member_router, dependencies=_approved_only)
-api_router.include_router(receipts.router, dependencies=_approved_only)
-api_router.include_router(concepts.router, dependencies=_approved_only)
-api_router.include_router(billing_runs.router, dependencies=_approved_only)
-api_router.include_router(communications.router, dependencies=_approved_only)
-api_router.include_router(communications.me_router, dependencies=_approved_only)
-api_router.include_router(bookings.router, dependencies=_approved_only)
-api_router.include_router(bookings.member_router, dependencies=_approved_only)
+api_router.include_router(contacts.router, dependencies=_member_gates)
+api_router.include_router(contacts.party_router, dependencies=_member_gates)
+api_router.include_router(contacts.detail_router, dependencies=_member_gates)
+api_router.include_router(contacts.types_router, dependencies=_member_gates)
+api_router.include_router(entities.router, dependencies=_member_gates)
+api_router.include_router(entities.parties_router, dependencies=_member_gates)
+api_router.include_router(payment_providers.router, dependencies=_member_gates)
+api_router.include_router(mandates.member_router, dependencies=_member_gates)
+api_router.include_router(mandates.router, dependencies=_member_gates)
+api_router.include_router(remittances.router, dependencies=_member_gates)
+api_router.include_router(receipts.member_router, dependencies=_member_gates)
+api_router.include_router(receipts.router, dependencies=_member_gates)
+api_router.include_router(concepts.router, dependencies=_member_gates)
+api_router.include_router(billing_runs.router, dependencies=_member_gates)
+api_router.include_router(communications.router, dependencies=_member_gates)
+api_router.include_router(communications.me_router, dependencies=_member_gates)
+api_router.include_router(bookings.router, dependencies=_member_gates)
+api_router.include_router(bookings.member_router, dependencies=_member_gates)
 api_router.include_router(webhooks.router)
 api_router.include_router(custom_fields.router)
 api_router.include_router(custom_fields.me_router)

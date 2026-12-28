@@ -84,7 +84,22 @@ class TestTheTriggerMaintainsTheCache:
         party = db.query(Party).filter(Party.id == person.party_id).first()
         assert party.email == "cache-after@example.com"
 
-    def test_deleting_the_contact_clears_the_column(self, db, email_type):
+    def test_deleting_the_contact_leaves_the_address(self, db, email_type):
+        """Changed by #717, and the reason matters more than the assertion.
+
+        This used to assert the column was nulled. The trigger could not tell
+        "this party has no primary email contact" from "this party has no
+        address", so writing a *secondary* address — which leaves the primary
+        absent only for as long as the statement takes — erased the address the
+        organisation held. It coalesces now, so only a primary contact moves the
+        cache and nothing about an email contact clears it.
+
+        An address outliving the contact that carried it is the accepted cost: a
+        party which once had an address and now has no primary contact is far
+        likelier to be mid-edit than genuinely addressless. Clearing an address
+        deliberately is a write to the column, which is what
+        `set_primary_email_contact(..., None)` now does.
+        """
         person = _person(db)
         contact = Contact(
             party_id=person.party_id, contact_type_id=email_type.id,
@@ -98,7 +113,7 @@ class TestTheTriggerMaintainsTheCache:
         db.expire_all()
 
         party = db.query(Party).filter(Party.id == person.party_id).first()
-        assert party.email is None
+        assert party.email == "cache-gone@example.com"
 
     def test_a_phone_contact_does_not_touch_the_address(self, db, email_type):
         """The trigger fires on every contact row, so it has to filter."""

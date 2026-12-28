@@ -12,7 +12,14 @@ import {
   listMembershipTypes,
   rejectMember,
   resendMemberVerification,
+  inviteMember,
   updateMember,
+  getMemberGuardian,
+  assignGuardian,
+  updateGuardian,
+  removeGuardian,
+  type GuardianAssignment,
+  type GuardianContactData,
   updateMembershipType,
   deleteMembershipType,
   type ListMembersParams,
@@ -89,6 +96,43 @@ export function useUpdateMember() {
   });
 }
 
+export function useMemberGuardian(memberId: number) {
+  return useQuery({
+    queryKey: [...MEMBERS_KEY, memberId, "guardian"],
+    queryFn: () => getMemberGuardian(memberId),
+  });
+}
+
+export function useAssignGuardian(memberId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: GuardianAssignment) => assignGuardian(memberId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
+  });
+}
+
+export function useUpdateGuardian(memberId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: GuardianContactData) => updateGuardian(memberId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
+  });
+}
+
+export function useRemoveGuardian(memberId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => removeGuardian(memberId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
+  });
+}
+
 export function useConfirmMemberEmail() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -104,6 +148,18 @@ export function useConfirmMemberEmail() {
 export function useResendMemberVerification() {
   return useMutation({
     mutationFn: (id: number) => resendMemberVerification(id),
+  });
+}
+
+export function useInviteMember() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => inviteMember(id),
+    // The member now has an account, so `has_account` on the detail query is
+    // stale and the notice must stop offering what it just did.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    },
   });
 }
 

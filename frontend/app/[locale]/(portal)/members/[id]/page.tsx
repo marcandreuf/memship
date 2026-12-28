@@ -8,12 +8,14 @@ import { EntityTabs } from "@/components/entity/entity-tabs";
 import { PlaceholderTab } from "@/components/entity/placeholder-tab";
 import { MemberActivitiesTab } from "@/features/members/components/member-activities-tab";
 import { ContactInfoTab } from "@/features/members/components/contact-info-tab";
+import { GuardianTab } from "@/features/members/components/guardian-tab";
 import { PartyReceiptsTab } from "@/features/receipts/components/party-receipts-tab";
 import { MemberCardTab } from "@/features/member-card/components/member-card-tab";
 import { MemberDetailSection } from "@/features/members/components/member-detail-section";
 import { MemberForm } from "@/features/members/components/member-form";
 import { MemberStatusActions } from "@/features/members/components/member-status-actions";
 import { UnconfirmedEmailNotice } from "@/features/members/components/unconfirmed-email-notice";
+import { NoAccountNotice } from "@/features/members/components/no-account-notice";
 import {
   useMember,
   useUpdateMember,
@@ -24,6 +26,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { usePermissions } from "@/features/auth/hooks/use-permissions";
 import { MEMBER_STATUS_VARIANTS } from "@/lib/status-variants";
+import { Badge } from "@/components/ui/badge";
 import { DetailSkeleton } from "@/components/ui/skeletons";
 import { CustomFieldsTab } from "@/features/custom-fields/components/custom-fields-tab";
 
@@ -91,12 +94,21 @@ export default function MemberDetailPage({
           label: t(`status.${member.status}`),
           variant: MEMBER_STATUS_VARIANTS[member.status] || "outline",
         }}
+        badgeExtra={
+          member.is_minor ? (
+            <Badge variant="outline" data-testid="minor-badge">
+              {t("members.minorBadge")}
+            </Badge>
+          ) : undefined
+        }
         actions={
           isAdmin ? <MemberStatusActions member={member} /> : undefined
         }
       />
 
       <UnconfirmedEmailNotice member={member} canConfirm={canConfirmEmail} />
+
+      <NoAccountNotice member={member} canInvite={canConfirmEmail} />
 
       <InlineEditWrapper
         title={t("members.memberInfo")}
@@ -142,6 +154,15 @@ export default function MemberDetailPage({
                   id: "contact",
                   label: t("members.contactInfo"),
                   content: <ContactInfoTab personId={member.party_id} />,
+                },
+              ]
+            : []),
+          ...(canReadMembers && (member.is_minor || member.guardian)
+            ? [
+                {
+                  id: "guardian",
+                  label: t("members.guardian.title"),
+                  content: <GuardianTab member={member} />,
                 },
               ]
             : []),

@@ -183,7 +183,67 @@ the click the receipt became a Cancelled page that correctly has no Send
 reminder button. The query now asks for `origin=membership`, the rows no
 concurrent spec cancels, which the seed always provides.
 
-**Current size, re-verified 2026-12-08: 62 spec files, 372 tests** — unchanged
+**Current size, re-measured 2026-12-28 after the batch landed: 64 spec files,
+388 tests.** #718 added `auth/locale-fallback.cy.ts` (6 tests). One clean
+`test:parallel:prod` run on #717's branch with `main` merged in: **388/388 with
+no screenshots**, 33:49 of spec time, **9:31 executed wall clock** (~72% saved),
+workers at 99 / 81 / 102 / 106 and **within 17 seconds of each other, tied with
+`793ad64` as the tightest spread recorded**.
+
+**That run describes the shipped code exactly, not approximately**, which is worth
+the one command it takes to establish. `git rev-parse 9a9fa9f^{tree}` and `git
+rev-parse 703019f^{tree}` are the same hash: #719 merged as the only open PR, so
+the tree the suite ran against and the tree that landed are byte-identical. A
+tree comparison is the answer to "does this run still describe what we shipped" —
+cheaper than re-running, and the thing that was missing from the excluded run
+below.
+
+**Pin that claim to a commit, never to `main`**, which is the mistake the first
+version of this paragraph made and which it then demonstrated: it read
+`main^{tree}`, and merging the paragraph changed `main`'s tree, so the sentence
+documenting the check was false the moment it landed. For a figure that has to
+survive later commits, compare the paths the suite actually covers —
+`git diff <tested-commit> main -- e2e frontend backend`, empty here — which stays
+true across any number of docs-only merges.
+
+Earlier the same day, at 63 spec files and 382 tests: #708 added
+`members/member-guardian.cy.ts` (8 tests), the first spec since 2026-12-04, and
+#701 took `members/communication-preferences.cy.ts` from 3 tests to 5. Two clean
+`test:parallel:prod` runs. First on `main` at `f4d1667`, which is
+`v3.8.0`: **380/380 with no screenshots**, 33:34 of spec time, **9:40 executed
+wall clock** (~71% saved). Then on `main` merged into #701's branch: **382/382
+with no screenshots**, 32:56 of spec time, **9:22 wall clock**, workers at 95 /
+103 / 82 / 102.
+
+**A third run that day is excluded, and why it is excluded matters more than its
+numbers.** It was started on #701's branch and the working tree was switched to
+another branch while it ran, so it finished against a tree that never existed as
+a commit — half of one branch, half of another. It reported 380 tests, 377
+passing, 3 failing and 11 screenshots, and every one of those failures was
+correct behaviour for the code that happened to be in the tree at the end. **A
+background suite run and a branch switch cannot share a working tree.** The
+screenshot filenames are what gave it away: they carried a test name that only
+exists on the branch that was switched *to*. If a run has to happen while other
+branches need touching, the other work goes in a linked worktree; `git rev-parse
+--abbrev-ref HEAD` before reading any result is the cheap check.
+
+**The `f4d1667` run was taken after the tag, not before it**, which is the thing
+to fix rather than repeat. `v3.8.0` was tagged on 2026-12-27 and #708 touched
+`backend/`, `frontend/` and `e2e/` together — exactly the batch
+"**That fourth run is the one worth copying**" below says to run on the merged
+result. It came back clean, so nothing was lost; the gap was in the sequence.
+
+**Two instruments produce these numbers, and mixing them loses two tests.**
+Every figure in this section is read off a cypress run. A `find` plus a static
+count of `it(` declarations gives **64 files and 386** against the run's 388,
+because four specs build tests inside a `forEach` that a grep cannot see. The
+same +2 held at `793ad64`, where the static count was 370 against cypress's 372,
+at `f4d1667`, where it was 378 against 380, and again at 382 tests, where it was
+380 — four measurements, same gap.
+So when re-measuring: `find` is exact for the file count, a static `it(` count
+runs two low, and the run's own total is the figure to record.
+
+Previous measurement, 2026-12-08: 62 spec files, 372 tests — unchanged
 since 2026-12-04, because none of the nine merges #674 to #682 added a spec, and
 `find` was re-run against this paragraph rather than trusted. Four
 `test:parallel:prod` runs that day, **all 372/372 with no screenshots**: three

@@ -33,10 +33,11 @@ KNOWN_TABLES = frozenset({
     "activity_modalities", "activity_prices", "addresses",
     "announcement_recipients", "announcements", "audit_logs", "bank_accounts",
     "billing_runs",
-    "bookings", "concepts", "contact_channels", "contacts", "contact_types",
+    "bookings", "concepts", "consent_documents", "contact_channels",
+    "contacts", "contact_types",
     "custom_field_definitions", "custom_field_values", "discount_codes",
     "groups", "invitations", "invoice_sequences", "mail_transport_health",
-    "members", "membership_types",
+    "member_consents", "members", "membership_types",
     "notifications", "organization_settings", "party", "party_kinds",
     "payment_providers", "persons",
     "receipt_reminders", "receipts", "registration_attachments",
@@ -69,6 +70,18 @@ KNOWN_TABLES = frozenset({
 # so an invitation outliving the custom role it confers would block that role's
 # deletion a few tables later. The children-first order above already deletes
 # these before `roles`, which is what makes a plain DELETE work here.
+
+# `consent_documents` and `member_consents` are both club data and both go, which
+# is worth stating because the documents look like instance configuration and are
+# not. They are the club's own legal text, authored by it the way custom roles
+# are, so they belong with the club rather than with the product — the test for
+# the distinction is whether a fresh club on this instance would want them, and a
+# different association's terms of membership are exactly what it would not.
+# The answers go for the stronger reason that the members who gave them go.
+#
+# Order needs no attention here: `member_consents` has ON DELETE CASCADE to both
+# parents, and the delete walks `reversed(sorted_tables)`, so the child is
+# cleared before either parent regardless.
 
 # Instance-level configuration and lookups. A club reset never touches these.
 PRESERVED_TABLES = frozenset({

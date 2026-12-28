@@ -1,5 +1,6 @@
 {
   "members": {
+    "minorBadge": "Menor",
     "typeAgeWarning": {
       "belowMin": "Este socio tiene {age} años y {type} exige un mínimo de {limit}. Puedes asignarlo igualmente.",
       "aboveMax": "Este socio tiene {age} años y {type} está limitado a {limit}. Puedes asignarlo igualmente.",
@@ -99,6 +100,25 @@
       "emailUnconfirmed": "Correo sin confirmar",
       "approveNeedsConfirmedEmail": "El solicitante tiene que confirmar su dirección de correo antes de poder aprobar el alta. Reenvíale el enlace, o confirma la dirección desde su ficha."
     },
+    "guardian": {
+      "title": "Tutor legal",
+      "phone": "Teléfono",
+      "help": "Mientras el socio sea menor, el tutor recibe copia de los correos sobre él. El tutor no tiene cuenta, y los correos con enlaces de acceso nunca se copian.",
+      "none": "No hay tutor registrado.",
+      "add": "Añadir tutor",
+      "change": "Cambiar tutor",
+      "assignTitle": "Elegir tutor",
+      "editTitle": "Editar datos del tutor",
+      "mode": {
+        "existing": "Alguien ya registrado",
+        "new": "Persona nueva"
+      },
+      "searchPlaceholder": "Buscar por nombre, DNI/NIE o correo",
+      "removeConfirm": "¿Quitar este tutor?",
+      "removeConfirmDescription": "Dejará de recibir copia de los correos de este socio. Sus datos se conservan.",
+      "ofAge": "Este socio ya no es menor, así que el tutor ya no recibe copias.",
+      "noEmail": "El tutor no tiene correo, así que no se le envían copias."
+    },
     "defaultType": "Por defecto",
     "unconfirmedEmail": {
       "title": "Correo sin confirmar: este socio no puede acceder",
@@ -108,6 +128,14 @@
       "resend": "Reenviar el enlace",
       "resent": "Enlace de confirmación enviado. El socio tiene 24 horas para usarlo.",
       "resendFailed": "El proveedor de correo no ha aceptado el mensaje. Revisa Configuración → Integraciones → Correo, o confirma la dirección tú mismo."
+    },
+    "noAccount": {
+      "title": "Sin cuenta: este socio no puede acceder",
+      "description": "Lo dio de alta un administrador, así que no tiene cuenta ni forma de crearla por su cuenta. Invítalo y recibirá un enlace para elegir su contraseña; la cuenta se une a esta ficha, sin duplicar el socio.",
+      "noAddress": "Lo dio de alta un administrador y no tiene dirección de correo en la ficha, así que no se le puede invitar. Añade una dirección en Datos de contacto si quieres darle acceso.",
+      "invite": "Invitar a crear su cuenta",
+      "invited": "Invitación enviada. El socio tiene siete días para usarla.",
+      "invitedNoTransport": "Invitación creada, pero el club no tiene correo configurado. Copia el enlace desde Configuración → Cuentas y pásaselo tú."
     }
   }
 }

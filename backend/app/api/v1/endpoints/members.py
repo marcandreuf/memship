@@ -1,14 +1,18 @@
 """Member endpoints."""
 
+from datetime import date
+
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, object_session
 
 from app.core.authorization import require_any_permission, require_permission, user_has
+from app.core.clock import org_today
 from app.core.config import settings
 from app.api.v1.endpoints.auth import _verification_url
 from app.core.email import (
     TRANSIENT_FAILURES,
+    mail_about,
     send_registration_approved_email,
     send_registration_rejected_email,
     send_verification_email,
@@ -17,13 +21,25 @@ from app.core.pagination import paginate
 from app.db.session import get_db
 from app.domains.audit.models import AuditLog
 from app.domains.auth.models import User
+from app.domains.auth.schemas import InvitationIssued
 from app.domains.auth.service import confirm_email_without_token, resend_verification
 from app.domains.mailing.mailing_config import mailing_enabled
 from app.domains.organizations.service import org_locale
+from app.domains.members.guardian import (
+    GuardianError,
+    create_guardian_person,
+    guardian_phone,
+    member_mail_address,
+    update_guardian_person,
+    validate_guardian,
+)
 from app.domains.members.models import Member
 from app.domains.members.schemas import (
     ApprovalNotification,
+    GuardianAssign,
+    GuardianDetailResponse,
     GuardianResponse,
+    GuardianUpdate,
     MemberApprovalResponse,
     MemberCreate,
     MemberRegistrationApproval,
@@ -57,7 +73,16 @@ router = APIRouter(prefix="/members", tags=["members"])
 SELF_EDITABLE_FIELDS = frozenset(MemberSelfUpdate.model_fields)
 
 
-def _to_response(member: Member) -> MemberResponse:
+def _guardian_refused(error: GuardianError) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail={"code": error.code, "message": str(error)},
+    )
+
+
+def _to_response(member: Member, today: date | None = None) -> MemberResponse:
+    """``today`` is the club's date; a list passes it to read it once."""
+    today = today or org_today(object_session(member))
     guardian = None
     if member.guardian:
         guardian = GuardianResponse.model_validate(member.guardian)
@@ -81,7 +106,7 @@ def _to_response(member: Member) -> MemberResponse:
         status=member.status,
         status_reason=member.status_reason,
         joined_at=member.joined_at,
-        is_minor=member.is_minor or False,
+        is_minor=is_minor_by_dob(member.person.date_of_birth, today),
         guardian=guardian,
         internal_notes=member.internal_notes,
         # Rows predating the column's default carry NULL; the response says
@@ -89,6 +114,7 @@ def _to_response(member: Member) -> MemberResponse:
         communication_preferences=member.communication_preferences,
         # None when the member has no login at all (admin-created), as against
         # False for one who has an account and has not confirmed the address.
+        has_account=member.user is not None,
         email_verified=(
             bool(member.user.email_verified) if member.user else None
         ),
@@ -111,10 +137,11 @@ def list_members(
         db, search=search, status=status_filter, group_id=group_id
     )
     items, meta = paginate(query, page, per_page)
+    today = org_today(db)
 
     return {
         "meta": meta.model_dump(),
-        "items": [_to_response(m) for m in items],
+        "items": [_to_response(m, today) for m in items],
     }
 
 
@@ -133,7 +160,7 @@ _MEMBERS_CSV_HEADERS = [
 ]
 
 
-def _member_csv_row(member: Member) -> list:
+def _member_csv_row(member: Member, today: date) -> list:
     person = member.person
     mt = member.membership_type
     return [
@@ -147,7 +174,7 @@ def _member_csv_row(member: Member) -> list:
         mt.group.name if mt and mt.group else None,
         member.joined_at,
         member.expires_at,
-        member.is_minor or False,
+        is_minor_by_dob(person.date_of_birth if person else None, today),
     ]
 
 
@@ -163,7 +190,8 @@ def export_members_csv(
     query = build_members_query(
         db, search=search, status=status_filter, group_id=group_id
     )
-    rows = (_member_csv_row(m) for m in query.yield_per(500))
+    today = org_today(db)
+    rows = (_member_csv_row(m, today) for m in query.yield_per(500))
     return stream_csv(_MEMBERS_CSV_HEADERS, rows, "members.csv")
 
 
@@ -200,6 +228,15 @@ def create_member_endpoint(
     current_user: User = Depends(require_permission("members.write")),
 ):
     require_offered_gender(db, data.gender)
+    if data.guardian_party_id is not None:
+        try:
+            validate_guardian(
+                db,
+                guardian_party_id=data.guardian_party_id,
+                member_date_of_birth=data.date_of_birth,
+            )
+        except GuardianError as e:
+            raise _guardian_refused(e)
     member = create_member(
         db,
         first_name=data.first_name,
@@ -299,7 +336,18 @@ def update_member(
 
     # Recalculate is_minor if date_of_birth changed
     if "date_of_birth" in data.model_fields_set:
-        member.is_minor = is_minor_by_dob(member.person.date_of_birth)
+        member.is_minor = is_minor_by_dob(member.person.date_of_birth, org_today(db))
+
+    if update_data.get("guardian_party_id") is not None:
+        try:
+            validate_guardian(
+                db,
+                guardian_party_id=update_data["guardian_party_id"],
+                member_date_of_birth=member.person.date_of_birth,
+                member_party_id=member.party_id,
+            )
+        except GuardianError as e:
+            raise _guardian_refused(e)
 
     # Member fields
     for key, value in update_data.items():
@@ -351,6 +399,87 @@ def _load_member_for_review(db: Session, member_id: int) -> Member:
     if not member:
         raise HTTPException(status_code=404, detail="Member not found")
     return member
+
+
+@router.get("/{member_id}/guardian", response_model=GuardianDetailResponse | None)
+def get_member_guardian(
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("members.read")),
+):
+    member = _load_member_for_review(db, member_id)
+    person = member.guardian
+    if person is None:
+        return None
+    return GuardianDetailResponse(
+        id=person.party_id,
+        first_name=person.first_name,
+        last_name=person.last_name,
+        email=person.email,
+        national_id=person.national_id,
+        phone=guardian_phone(db, person.party_id),
+    )
+
+
+@router.put("/{member_id}/guardian", response_model=MemberResponse)
+def assign_member_guardian(
+    member_id: int,
+    data: GuardianAssign,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("members.write")),
+):
+    """Set or replace a minor's guardian, from a person on record or a new one."""
+    member = _load_member_for_review(db, member_id)
+    try:
+        validate_guardian(
+            db,
+            guardian_party_id=data.party_id,
+            member_date_of_birth=member.person.date_of_birth,
+            member_party_id=member.party_id,
+        )
+        party_id = data.party_id
+        if data.person is not None:
+            party_id = create_guardian_person(db, **data.person.model_dump()).party_id
+    except GuardianError as e:
+        raise _guardian_refused(e)
+    member.guardian_party_id = party_id
+    db.commit()
+    db.refresh(member)
+    return _to_response(member)
+
+
+@router.patch("/{member_id}/guardian", response_model=MemberResponse)
+def update_member_guardian(
+    member_id: int,
+    data: GuardianUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("members.write")),
+):
+    """Correct the guardian's name, national id, email or phone."""
+    member = _load_member_for_review(db, member_id)
+    if member.guardian is None:
+        raise HTTPException(status_code=404, detail="Member has no guardian")
+    try:
+        update_guardian_person(db, member.guardian, data.model_dump(exclude_unset=True))
+    except GuardianError as e:
+        raise _guardian_refused(e)
+    db.commit()
+    db.refresh(member)
+    return _to_response(member)
+
+
+@router.delete("/{member_id}/guardian", response_model=MemberResponse)
+def remove_member_guardian(
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("members.write")),
+):
+    """Unlink the guardian. Their record stays: it may serve a sibling."""
+    member = _load_member_for_review(db, member_id)
+    member.guardian_party_id = None
+    db.commit()
+    db.refresh(member)
+    return _to_response(member)
 
 
 @router.post("/{member_id}/confirm-email", response_model=MemberResponse)
@@ -414,6 +543,78 @@ def confirm_member_email(
     db.commit()
     db.refresh(member)
     return _to_response(member)
+
+
+@router.post(
+    "/{member_id}/invitation",
+    response_model=InvitationIssued,
+    status_code=status.HTTP_201_CREATED,
+)
+def invite_member(
+    member_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users.write")),
+):
+    """Offer an account to a member who has none (#700).
+
+    ``users.write`` rather than ``members.write``, for the reason
+    ``confirm-email`` and ``resend-verification`` above are gated the same way:
+    this creates a way into the instance, which is an account decision, not an
+    edit to the member's details.
+
+    The invitation always carries the member role and takes no role parameter,
+    so this control cannot be used to grant staff access; ``/users/invitations``
+    is where that is done, with the assignment-refusal guards attached.
+    """
+    from app.api.v1.endpoints.invitations import _issue_and_deliver
+    from app.domains.auth.invitations import (
+        AddressHasVerifiedAccount,
+        InvitationAlreadyPending,
+        MemberHasAccount,
+        MemberHasNoAddress,
+        invite_existing_member,
+    )
+
+    member = (
+        db.query(Member)
+        .options(joinedload(Member.person), joinedload(Member.user))
+        .filter(Member.id == member_id)
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found")
+
+    try:
+        invitation, token = invite_existing_member(db, member, caller=current_user)
+    except MemberHasAccount:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "member_has_account"},
+        )
+    except MemberHasNoAddress:
+        # 422 rather than 409: nothing conflicts, the member simply has no
+        # address to send to. The remedy is on the member, which is what the
+        # code lets the page say (#666).
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "member_has_no_address"},
+        )
+    except AddressHasVerifiedAccount as e:
+        # Somebody else's account already holds this address. Same code the
+        # invitations endpoint answers, so the UI maps one vocabulary.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "address_has_account", "email": str(e)},
+        )
+    except InvitationAlreadyPending:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "invitation_pending"},
+        )
+
+    result = _issue_and_deliver(db, invitation, token)
+    db.commit()
+    return result
 
 
 @router.post(
@@ -586,7 +787,7 @@ def reject_member_registration(
     current_user: User = Depends(require_permission("members.approve")),
 ):
     member = _load_member_for_review(db, member_id)
-    email = member.person.email if member.person else None
+    email = member_mail_address(db, member)
     first_name = member.person.first_name if member.person else ""
 
     try:
@@ -598,7 +799,8 @@ def reject_member_registration(
     db.refresh(member)
 
     if email:
-        result = send_registration_rejected_email(email, first_name, data.reason)
+        with mail_about(member.id):
+            result = send_registration_rejected_email(email, first_name, data.reason)
         if result.failure in TRANSIENT_FAILURES:
             from app.tasks.email_tasks import (
                 queue_email_retry,
@@ -607,6 +809,7 @@ def reject_member_registration(
             queue_email_retry(
                 retry_registration_rejected_email_task,
                 to=email, first_name=first_name, reason=data.reason,
+                about_member_id=member.id,
             )
 
     return _to_response(member)

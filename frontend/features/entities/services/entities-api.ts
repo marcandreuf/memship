@@ -87,8 +87,12 @@ export async function updateEntityAddress(
   });
 }
 
-export async function searchParties(q: string): Promise<PartySearchResult[]> {
-  return apiClient(`/parties/search?q=${encodeURIComponent(q)}`);
+export async function searchParties(
+  q: string,
+  personsOnly = false
+): Promise<PartySearchResult[]> {
+  const filter = personsOnly ? "&persons_only=true" : "";
+  return apiClient(`/parties/search?q=${encodeURIComponent(q)}${filter}`);
 }
 
 export async function getEntityContacts(partyId: number): Promise<ContactData[]> {

@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/installation.md -->
-<!-- source-hash: 7168ab57c6a9 -->
+<!-- source-hash: 502af1d9d938 -->
 
 # Instalación (Docker)
 
@@ -41,7 +41,7 @@ una versión de la [página de versiones](https://github.com/marcandreuf/memship
 todo el proceso:
 
 ```bash
-MEMSHIP_VERSION=3.7.0
+MEMSHIP_VERSION=3.8.0
 
 curl -fsSLO "https://raw.githubusercontent.com/marcandreuf/memship/v${MEMSHIP_VERSION}/scripts/vps-bootstrap.sh"
 chmod +x vps-bootstrap.sh
@@ -99,13 +99,13 @@ Ahora conviértete en el usuario de despliegue; nada de lo que sigue necesita ro
 escribe `.env` dentro del directorio de instalación y tiene que ser su dueño:
 
 ```bash
-MEMSHIP_VERSION=3.7.0
+MEMSHIP_VERSION=3.8.0
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C /srv/openmemship/app --strip-components=1
-cd /srv/openmemship/app
-./scripts/install.sh --data-root /srv/openmemship/data --domain memship.example.com \
-                     --tag "$MEMSHIP_VERSION"
+  | tar -xz -C /srv/openmemship/app --strip-components=1 \
+  && cd /srv/openmemship/app \
+  && ./scripts/install.sh --data-root /srv/openmemship/data --domain memship.example.com \
+                          --tag "$MEMSHIP_VERSION"
 ```
 
 El script de bootstrap de tu directorio personal ya ha cumplido su función y se puede borrar.
@@ -245,13 +245,13 @@ Las máquinas con Debian y Ubuntu no se ven afectadas.
 Si prefieres no usar `install.sh`, los pasos manuales equivalentes son:
 
 ```bash
-MEMSHIP_VERSION=3.7.0
+MEMSHIP_VERSION=3.8.0
 
 mkdir -p memship
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
-  | tar -xz -C memship --strip-components=1
-cd memship
-cp .env.example .env
+  | tar -xz -C memship --strip-components=1 \
+  && cd memship \
+  && cp .env.example .env
 ```
 
 Luego define, como mínimo:

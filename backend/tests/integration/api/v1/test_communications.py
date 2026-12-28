@@ -163,7 +163,7 @@ class TestAudienceResolver:
         _create_member(db, "eo-in")
         _create_member(db, "eo-out", opted_out=True)
         members = service.resolve_audience(db, "all", None)
-        emails = {p.email for _, p in service.email_recipients(db, members)}
+        emails = {address for _, address in service.email_recipients(db, members)}
         assert emails == {"mem-eo-in@examplee6e3b1.com"}
         # Opted-out member is still part of the resolved audience (gets in-app).
         assert len(members) == 2

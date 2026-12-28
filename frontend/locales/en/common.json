@@ -97,6 +97,7 @@
     "status": "Status",
     "joinedAt": "Member Since",
     "language": "Language",
+    "languageHelp": "The language you see the portal in, on this browser.",
     "preferences": "Preferences",
     "editProfile": "Edit Profile",
     "phone": "Phone",
@@ -161,6 +162,12 @@
     }
   },
   "apiErrors": {
+    "member_not_minor": "Only a minor can have a legal guardian.",
+    "guardian_is_member": "A member cannot be their own guardian.",
+    "guardian_not_person": "A guardian must be a person, not an organisation.",
+    "guardian_is_minor": "A guardian cannot be a minor.",
+    "guardian_keeps_email": "This guardian has an account, so their email address cannot be removed.",
+    "no_phone_type": "No phone contact type is configured, so the phone cannot be saved.",
     "account_locked": "This account is locked. Unlock it first.",
     "activity_full": "This activity is full and has no waiting list.",
     "auto_cancel_needs_emails": "To switch on automatic cancellation, these emails must be on first: {templates}.",

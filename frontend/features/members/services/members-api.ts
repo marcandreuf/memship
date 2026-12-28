@@ -26,6 +26,9 @@ export interface MemberData {
   status: string;
   status_reason: string | null;
   joined_at: string;
+  /** As of the club's date today, from the date of birth. */
+  is_minor: boolean;
+  guardian: GuardianSummary | null;
   internal_notes: string | null;
   // Null on rows written before the column had a default: no choice was made,
   // which is not the same as choosing to receive everything.
@@ -34,8 +37,65 @@ export interface MemberData {
    *  login. Sign-in is refused until it is true, so an "active" member with
    *  false is one who cannot get in. */
   email_verified: boolean | null;
+  /** Stated by the API rather than inferred from `email_verified` being null,
+   *  which is a side effect of how that field is built and not a contract. */
+  has_account: boolean;
   is_active: boolean;
   created_at: string;
+}
+
+/** What any reader of a member gets about the guardian. */
+export interface GuardianSummary {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+}
+
+/** The full record, readable with `members.read`. */
+export interface GuardianData extends GuardianSummary {
+  national_id: string | null;
+  phone: string | null;
+}
+
+export interface GuardianContactData {
+  first_name: string;
+  last_name: string;
+  national_id: string;
+  email?: string;
+  phone: string;
+}
+
+export type GuardianAssignment =
+  | { party_id: number }
+  | { person: GuardianContactData };
+
+export async function getMemberGuardian(id: number): Promise<GuardianData | null> {
+  return apiClient(`/members/${id}/guardian`);
+}
+
+export async function assignGuardian(
+  id: number,
+  data: GuardianAssignment
+): Promise<MemberData> {
+  return apiClient(`/members/${id}/guardian`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateGuardian(
+  id: number,
+  data: GuardianContactData
+): Promise<MemberData> {
+  return apiClient(`/members/${id}/guardian`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function removeGuardian(id: number): Promise<MemberData> {
+  return apiClient(`/members/${id}/guardian`, { method: "DELETE" });
 }
 
 /** Which channels the member agrees to hear from the club on. Only `email` is
@@ -149,6 +209,20 @@ export async function resendMemberVerification(
   id: number
 ): Promise<{ sent: boolean }> {
   return apiClient(`/members/${id}/resend-verification`, { method: "POST" });
+}
+
+/** What the member page gets back after offering an account (#700).
+ *  `emailed` is false on an install with no mail transport, where the
+ *  administrator passes `accept_url` on themselves. */
+export interface MemberInvitationIssued {
+  accept_url: string;
+  emailed: boolean;
+}
+
+export async function inviteMember(
+  id: number
+): Promise<MemberInvitationIssued> {
+  return apiClient(`/members/${id}/invitation`, { method: "POST" });
 }
 
 /** What happened to the approval mail. `reason` is set only on `failed`. */
