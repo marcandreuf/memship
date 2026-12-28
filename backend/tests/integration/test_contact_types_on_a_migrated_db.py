@@ -22,7 +22,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy.orm import Session
 
-from app.cli.seed import CONTACT_TYPES, seed_contact_types
+from app.cli.seed import CONTACT_TYPES, MEMBER_CONTACTS, seed_contact_types
 from app.core.config import settings
 
 BASE_URL = os.getenv("DATABASE_TEST_URL", settings.DATABASE_TEST_URL)
@@ -146,3 +146,50 @@ class TestTheSeederOnTopOfTheMigrations:
             session.commit()
 
         assert "phone_mobile" in _codes(migrated_db)
+
+
+class TestTheSeedDoesNotDestroyAnAddress:
+    """Creating the types this issue restores made a latent defect reachable.
+
+    `trg_party_email_from_contact` keeps `party.email` equal to the party's
+    *primary* email contact, and a party with no primary one resolves to NULL.
+    The seed gave Maria a secondary `email_work` address and no primary one, so
+    the moment `email_work` existed her address was wiped — and `seed_sepa_data`
+    looks her up by `Person.email`, so she silently lost her mandate too, which
+    is what two mandate specs assert she has.
+
+    The product defect is #717 and is not fixed here: every other seeded party
+    still holds an address with no primary email contact. What this guards is
+    narrower, and is the seed's own business — **the seed must not declare a
+    secondary email contact for a party it declares no primary one for**,
+    because that combination destroys data on write.
+
+    Asserted against the declared list rather than against a database on
+    purpose. A query would pass vacuously wherever the members are not seeded,
+    which is every fixture in this suite bar the scratch one, and a guard that
+    can pass by finding nothing is not a guard.
+    """
+
+    def test_no_party_gets_a_secondary_email_without_a_primary(self):
+        primary: set[str] = set()
+        secondary: set[str] = set()
+        for email, _value, type_code, is_primary in MEMBER_CONTACTS:
+            if not type_code.startswith("email"):
+                continue
+            (primary if is_primary else secondary).add(email)
+
+        offenders = sorted(secondary - primary)
+        assert not offenders, (
+            f"{offenders} are given a secondary email contact and no primary "
+            "one, so seeding clears the address the club holds for them (#717)"
+        )
+
+    def test_maria_is_the_case_that_regressed(self):
+        """Pins the specific combination, so the guard above cannot be
+        satisfied by deleting the secondary address rather than adding the
+        primary one — the mandate specs need both to exist."""
+        maria = [c for c in MEMBER_CONTACTS if c[0] == "maria@examplee6e3b1.com"]
+        types = {type_code: is_primary for _e, _v, type_code, is_primary in maria}
+
+        assert types.get("email_main") is True
+        assert types.get("email_work") is False

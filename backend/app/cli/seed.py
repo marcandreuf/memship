@@ -962,17 +962,39 @@ def seed_extra_members(db, default_membership_type: MembershipType) -> list[Memb
     return members
 
 
+# Sample contacts for a few members.
+#
+# María's `email_main` row is not decoration, and it has to stay primary and
+# stay ahead of her `email_work` row. `trg_party_email_from_contact` keeps
+# `party.email` equal to the party's *primary* email contact, and a party
+# with no primary one resolves to NULL — so writing her secondary work
+# address wiped the address the club holds for her. `seed_sepa_data` then
+# looks her up by `Person.email`, finds nothing, and skips her mandate,
+# which is what two mandate specs assert she has.
+#
+# This keeps the seed honest about the invariant `c8e4a7b2f193` established
+# and nothing since maintains. **The defect itself is #717**, and it is not
+# fixed here: every other seeded party still has an address with no primary
+# email contact, and is one email contact away from the same loss. Only
+# María is given one because only María is given a secondary email.
+#
+# It stayed invisible because #709 meant `email_work` did not exist on an
+# installation created on v3.0.1 or later, so the contact was skipped and
+# the trigger never fired. This commit creates the type.
+MEMBER_CONTACTS = [
+    ("maria@examplee6e3b1.com", "maria@examplee6e3b1.com", "email_main", True),
+    ("maria@examplee6e3b1.com", "+34 612 345 678", "phone_mobile", True),
+    ("maria@examplee6e3b1.com", "maria.garcia@work.com", "email_work", False),
+    ("joan@examplee6e3b1.com", "+34 623 456 789", "phone_mobile", True),
+    ("carlos@examplee6e3b1.com", "+34 634 567 890", "phone_mobile", True),
+    ("laura@examplee6e3b1.com", "+34 645 678 901", "phone_mobile", True),
+    ("david@examplee6e3b1.com", "+34 656 789 012", "phone_mobile", True),
+]
+
+
 def seed_member_contacts(db) -> None:
     """Add sample contacts and bank IBANs for test members."""
-    # Sample contacts for a few members
-    contact_data = [
-        ("maria@examplee6e3b1.com", "+34 612 345 678", "phone_mobile", True),
-        ("maria@examplee6e3b1.com", "maria.garcia@work.com", "email_work", False),
-        ("joan@examplee6e3b1.com", "+34 623 456 789", "phone_mobile", True),
-        ("carlos@examplee6e3b1.com", "+34 634 567 890", "phone_mobile", True),
-        ("laura@examplee6e3b1.com", "+34 645 678 901", "phone_mobile", True),
-        ("david@examplee6e3b1.com", "+34 656 789 012", "phone_mobile", True),
-    ]
+    contact_data = MEMBER_CONTACTS
 
     count = 0
     for email, value, type_code, is_primary in contact_data:
