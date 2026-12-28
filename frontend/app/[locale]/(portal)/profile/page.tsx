@@ -190,21 +190,6 @@ export default function ProfilePage() {
             placeholder="+34 612 345 678"
           />
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground mb-1.5">{t("profile.language")}</p>
-          <Select value={locale} onValueChange={handleLocaleChange}>
-            <SelectTrigger className="h-8 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {locales.map((loc) => (
-                <SelectItem key={loc} value={loc}>
-                  {t(`locale.${loc}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
       {dirty && (
         <Button size="sm" className="mt-3" onClick={handleSave} disabled={updateMutation.isPending}>
@@ -212,27 +197,64 @@ export default function ProfilePage() {
         </Button>
       )}
 
-      {isMember && (
+      {/* The club's own questions, below the fields every member has and with
+          their own Save. Two Saves rather than one deliberately: this panel
+          writes through `custom_fields`, the fields above through
+          `/members/me/profile`, and one button driving two requests needs a
+          decided answer for a partial failure — the member seeing a half-saved
+          form — which this cut does not have. Reversible later. */}
+      {customFieldsEnabled && (
         <div className="mt-6 border-t pt-4">
-          <p className="text-xs text-muted-foreground mb-2">
-            {t("profile.preferences")}
+          <MyCustomFields />
+        </div>
+      )}
+    </div>
+  );
+
+  // Preferences are settings about how the product behaves, not member data the
+  // club holds, which is why they are no longer on the edit tab. The language
+  // selector moves here for a second reason: `handleLocaleChange` persists
+  // nothing at all, so sitting it in a grid of fields covered by a Save button
+  // promised a write that never happened. #690's optional consents land here too.
+  const preferencesTab = (
+    <div className="max-w-2xl space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium">{t("profile.language")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("profile.languageHelp")}
           </p>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium">{t("profile.emailOptIn")}</p>
-              {/* The toggle does not silence account or billing mail, and the
-                  copy has to say so — otherwise it promises more than it does. */}
-              <p className="text-xs text-muted-foreground">
-                {t("profile.emailOptInHelp")}
-              </p>
-            </div>
-            <Switch
-              data-testid="email-opt-in"
-              checked={member?.communication_preferences?.email ?? true}
-              onCheckedChange={handleEmailOptIn}
-              disabled={updateMember.isPending}
-            />
+        </div>
+        <Select value={locale} onValueChange={handleLocaleChange}>
+          <SelectTrigger className="h-8 w-40" data-testid="language-select">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {locales.map((loc) => (
+              <SelectItem key={loc} value={loc}>
+                {t(`locale.${loc}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isMember && (
+        <div className="flex items-start justify-between gap-4 border-t pt-4">
+          <div>
+            <p className="text-xs font-medium">{t("profile.emailOptIn")}</p>
+            {/* The toggle does not silence account or billing mail, and the
+                copy has to say so — otherwise it promises more than it does. */}
+            <p className="text-xs text-muted-foreground">
+              {t("profile.emailOptInHelp")}
+            </p>
           </div>
+          <Switch
+            data-testid="email-opt-in"
+            checked={member?.communication_preferences?.email ?? true}
+            onCheckedChange={handleEmailOptIn}
+            disabled={updateMember.isPending}
+          />
         </div>
       )}
     </div>
@@ -240,15 +262,7 @@ export default function ProfilePage() {
 
   const tabs = [
     { id: "edit", label: t("profile.editProfile"), content: editProfileTab },
-    ...(customFieldsEnabled
-      ? [
-          {
-            id: "custom-fields",
-            label: t("profileFields.tabLabel"),
-            content: <MyCustomFields />,
-          },
-        ]
-      : []),
+    { id: "preferences", label: t("profile.preferences"), content: preferencesTab },
     ...(isMember
       ? [{ id: "payment", label: t("paymentMethod.title"), content: <MyPaymentMethod /> }]
       : []),

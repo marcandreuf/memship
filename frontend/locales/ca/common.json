@@ -97,6 +97,7 @@
     "status": "Estat",
     "joinedAt": "Soci des de",
     "language": "Idioma",
+    "languageHelp": "L'idioma en què veus el portal en aquest navegador.",
     "preferences": "Preferències",
     "editProfile": "Editar perfil",
     "phone": "Telèfon",
