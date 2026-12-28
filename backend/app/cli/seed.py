@@ -172,28 +172,54 @@ def seed_contact_channels(db) -> None:
         print(f"  Contact channels: already seeded ({len(existing)} records)")
 
 
-def seed_contact_types(db) -> None:
-    seed_contact_channels(db)
-    existing = db.query(ContactType).count()
-    if existing > 0:
-        print(f"  Contact types: already seeded ({existing} records)")
-        return
+# The contact types an installation needs, and the single source of truth for
+# them. `backfill_contact_types` in 5c1d93a2f7e0 carries the same rows as SQL
+# literals rather than importing this: a migration has to keep describing the
+# database as it was when it was written, and importing a list that later
+# changes would make an old migration do something new.
+#
+# `phone_main` and `website` are absent on purpose. They are the club's own
+# contact details, inserted by 7b3c9e2a4d51 along with the party split that
+# needed them, and no release has ever had the seeder create them.
+CONTACT_TYPES = [
+    ("phone_home", "Home Phone", "Home phone number", "phone", 1),
+    ("phone_mobile", "Mobile Phone", "Mobile phone number", "phone", 2),
+    ("phone_work", "Work Phone", "Work phone number", "phone", 3),
+    ("phone_emergency", "Emergency Phone", "Emergency contact phone", "phone", 4),
+    # The address the organisation writes to. `email_work` and `email_other`
+    # both read as secondary; nothing meant "the main one" until #473.
+    ("email_main", "Main Email", "The address the organisation writes to", "email", 0),
+    ("email_work", "Work Email", "Work email address", "email", 5),
+    ("email_other", "Other Email", "Other email address", "email", 6),
+]
 
-    types = [
-        ("phone_home", "Home Phone", "Home phone number", "phone", 1),
-        ("phone_mobile", "Mobile Phone", "Mobile phone number", "phone", 2),
-        ("phone_work", "Work Phone", "Work phone number", "phone", 3),
-        ("phone_emergency", "Emergency Phone", "Emergency contact phone", "phone", 4),
-        # The address the organisation writes to. `email_work` and `email_other`
-        # both read as secondary; nothing meant "the main one" until #473.
-        ("email_main", "Main Email", "The address the organisation writes to", "email", 0),
-        ("email_work", "Work Email", "Work email address", "email", 5),
-        ("email_other", "Other Email", "Other email address", "email", 6),
-    ]
-    for code, name, desc, channel, order in types:
+
+def seed_contact_types(db) -> None:
+    """Create the contact types this installation is missing, one code at a time.
+
+    A count-and-return guard was wrong here, and silently so. Migrations insert
+    contact types before the seeder ever runs — `7b3c9e2a4d51` adds `phone_main`
+    and `website`, `c8e4a7b2f193` adds `email_main` — so from v3.0.1 onwards the
+    table was never empty when the seeder looked, and it therefore created none
+    of the other six. A member could then type a phone number into their profile
+    and watch it vanish, because the write looks up `phone_mobile` and skips when
+    it is absent (#709).
+
+    The per-code diff is what `seed_contact_channels` above has always done. The
+    general rule it embodies: reference data a migration may also write cannot be
+    guarded on "is the table empty", because the answer stopped meaning "has the
+    seeder run" the day the first migration inserted a row.
+    """
+    seed_contact_channels(db)
+    existing = {code for (code,) in db.query(ContactType.code)}
+    missing = [t for t in CONTACT_TYPES if t[0] not in existing]
+    for code, name, desc, channel, order in missing:
         db.add(ContactType(code=code, name=name, description=desc, channel=channel, display_order=order))
-    db.flush()
-    print(f"  Contact types: created {len(types)} types")
+    if missing:
+        db.flush()
+        print(f"  Contact types: created {len(missing)} types")
+    else:
+        print(f"  Contact types: already seeded ({len(existing)} records)")
 
 
 # Only ever applied to a demo club. A real installation gets what the operator
