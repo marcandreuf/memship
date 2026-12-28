@@ -190,13 +190,21 @@ no screenshots**, 33:49 of spec time, **9:31 executed wall clock** (~72% saved),
 workers at 99 / 81 / 102 / 106 and **within 17 seconds of each other, tied with
 `793ad64` as the tightest spread recorded**.
 
-**That run describes `main` exactly, not approximately**, which is worth the one
-command it takes to establish. `git rev-parse main^{tree}` and `git rev-parse
-703019f^{tree}` are the same hash: #719 merged as the only open PR, so the tree
-the suite ran against and the tree on `main` are byte-identical. A tree
-comparison is the answer to "does this run still describe what we shipped" —
+**That run describes the shipped code exactly, not approximately**, which is worth
+the one command it takes to establish. `git rev-parse 9a9fa9f^{tree}` and `git
+rev-parse 703019f^{tree}` are the same hash: #719 merged as the only open PR, so
+the tree the suite ran against and the tree that landed are byte-identical. A
+tree comparison is the answer to "does this run still describe what we shipped" —
 cheaper than re-running, and the thing that was missing from the excluded run
 below.
+
+**Pin that claim to a commit, never to `main`**, which is the mistake the first
+version of this paragraph made and which it then demonstrated: it read
+`main^{tree}`, and merging the paragraph changed `main`'s tree, so the sentence
+documenting the check was false the moment it landed. For a figure that has to
+survive later commits, compare the paths the suite actually covers —
+`git diff <tested-commit> main -- e2e frontend backend`, empty here — which stays
+true across any number of docs-only merges.
 
 Earlier the same day, at 63 spec files and 382 tests: #708 added
 `members/member-guardian.cy.ts` (8 tests), the first spec since 2026-12-04, and
