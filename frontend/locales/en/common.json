@@ -97,6 +97,7 @@
     "status": "Status",
     "joinedAt": "Member Since",
     "language": "Language",
+    "languageHelp": "The language you see the portal in, on this browser.",
     "preferences": "Preferences",
     "editProfile": "Edit Profile",
     "phone": "Phone",
