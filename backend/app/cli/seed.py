@@ -47,6 +47,7 @@ from app.domains.organizations.models import OrganizationSettings
 from app.domains.persons.models import (
     Address, Contact, ContactChannel, ContactType, Party, Person,
 )
+from app.domains.persons.service import set_primary_email_contact
 from app.domains.auth.models import Role, RolePermission, User
 from app.domains.auth.roles import assign_roles
 from app.domains.activities.models import (
@@ -521,6 +522,12 @@ def _converge_existing(db, details: dict, role: str) -> bool:
         return False
     existing.password_hash = ph.hash(details["password"])
     db.flush()
+    # The address too, not only the password. `contacts` is club data and a
+    # `--reset-club-data` clears it, while the super admin's party survives — so
+    # without this the operator's own account comes back from a reset holding an
+    # address in `party.email` and no contact behind it, which is the state #717
+    # is about. Idempotent: the helper reuses an existing primary contact.
+    set_primary_email_contact(db, existing.party_id, details["email"])
     print(f"  {role} user: exists, password set to the fixed test one")
     return True
 
@@ -529,10 +536,16 @@ def _create_account(db, details: dict, *slugs: str) -> User:
     person = Person(
         first_name=details["first_name"],
         last_name=details["last_name"],
-        email=details["email"],
     )
     db.add(person)
     db.flush()
+    # Through the contact, not onto the column, exactly as every person-creating
+    # path in the application does it. `party.email` is a cache the trigger keeps
+    # equal to the primary email contact, so seeding the column directly left
+    # this account one email contact away from losing its address — and on a real
+    # installation this account is the operator's own (#717). `seed_contact_types`
+    # runs before anything reaches here, so `email_main` exists.
+    set_primary_email_contact(db, person.party_id, details["email"])
 
     user = User(
         party_id=person.party_id,
@@ -924,11 +937,12 @@ def seed_extra_members(db, default_membership_type: MembershipType) -> list[Memb
         person = Person(
             first_name=data["first_name"],
             last_name=data["last_name"],
-            email=data["email"],
             date_of_birth=data.get("date_of_birth"),
         )
         db.add(person)
         db.flush()
+        # Through the contact, not onto the column (#717) — see `_create_account`.
+        set_primary_email_contact(db, person.party_id, data["email"])
 
         user = User(
             party_id=person.party_id,

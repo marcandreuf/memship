@@ -157,7 +157,19 @@ def set_primary_email_contact(db: Session, party_id: int, email: str | None) -> 
         if existing is not None:
             db.delete(existing)
             db.flush()
-            _refresh_cached_party_email(db, party_id)
+        # The column is cleared here rather than left to the trigger. Since #717
+        # the trigger coalesces, so deleting the last primary contact no longer
+        # nulls the cache — an address outliving the contact that carried it is
+        # the safe default for a party mid-edit, but it is the wrong answer for
+        # a caller that has explicitly asked to clear the address. Clearing is
+        # therefore a write to the column, which is what the ruling on #717
+        # chose: deliberate removal says so in one place instead of being
+        # inferred from an absent row.
+        db.query(Party).filter(Party.id == party_id).update(
+            {"email": None}, synchronize_session=False
+        )
+        db.flush()
+        _refresh_cached_party_email(db, party_id)
         return
 
     if existing is None:

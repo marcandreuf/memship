@@ -557,14 +557,24 @@ BEGIN
 
     target_party := COALESCE(NEW.party_id, OLD.party_id);
 
+    -- The outer COALESCE is #717. Without it a party with no primary email
+    -- contact resolved to NULL, and "no primary contact" is not the same fact
+    -- as "no address" — so writing a *secondary* address erased the one the
+    -- organisation held. Only a primary contact moves the cache; nothing about
+    -- an email contact can clear it. Kept byte-identical to a3f6c0b84e27's
+    -- copy: these two are the same trigger in two places, and a deployed
+    -- schema that differs from the test schema is worse than either.
     UPDATE party
-    SET email = (
-            SELECT c.value
-            FROM contacts c
-            WHERE c.party_id = target_party
-              AND c.channel = 'email'
-              AND c.is_primary
-            LIMIT 1
+    SET email = COALESCE(
+            (
+                SELECT c.value
+                FROM contacts c
+                WHERE c.party_id = target_party
+                  AND c.channel = 'email'
+                  AND c.is_primary
+                LIMIT 1
+            ),
+            party.email
         ),
         updated_at = now()
     WHERE id = target_party;
