@@ -1,5 +1,5 @@
 <!-- source: en/self-hosting/troubleshooting.md -->
-<!-- source-hash: 57ca32fe71d1 -->
+<!-- source-hash: 6b332bec8962 -->
 
 # Resolución de problemas
 
@@ -199,7 +199,7 @@ Si no hay forma de entrar con esa cuenta, pon el `sudo` donde de verdad se escri
 archivos a su dueño después:
 
 ```bash
-MEMSHIP_VERSION=3.8.0
+MEMSHIP_VERSION=3.8.1
 MEMSHIP_APP=/srv/openmemship/app
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \
