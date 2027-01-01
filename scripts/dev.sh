@@ -391,7 +391,12 @@ case "$ACTION" in
             'USER shelltest' \
             'WORKDIR /home/shelltest' \
             | docker build -q -t memship-shelltest - >/dev/null
-        tar -C "$REPO_ROOT" -cf - scripts tests docker-compose.yml Caddyfile \
+        # .github is in the list because test-manifest-delivery.sh reads
+        # deploy.yml and build-images.yml: it checks that what a deployment
+        # rsyncs and what the manifest records still agree. Without it that test
+        # failed here while passing natively and in CI, so the form CLAUDE.md
+        # tells you to prefer was the one form that could not run the suite.
+        tar -C "$REPO_ROOT" -cf - scripts tests docker-compose.yml Caddyfile .github \
             | docker run --rm -i memship-shelltest bash -c \
                 "mkdir w && tar -xf - -C w && cd w && find scripts tests -type f -exec sed -i 's/\r\$//' {} + && $SHELLTEST_CMD"
         ;;
