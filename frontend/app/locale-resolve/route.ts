@@ -34,7 +34,21 @@ const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:8003";
 export async function GET(request: NextRequest) {
   const next = safeNextPath(request.nextUrl.searchParams.get("next"));
   const locale = await clubLocale();
-  return NextResponse.redirect(new URL(`/${locale}${next}`, request.url));
+  // A RELATIVE Location, deliberately, and not `NextResponse.redirect`, which
+  // requires an absolute URL and would take its origin from `request.url`
+  // (#727). Behind a reverse proxy that is the address the container was
+  // reached on, not the one the visitor typed, so the header went out as
+  // `https://0.0.0.0:3000/es/` and no browser could follow it. Every real
+  // deployment is proxied and no test topology is, which is why this shipped.
+  //
+  // Relative costs nothing here: `safeNextPath` has already reduced `next` to a
+  // same-origin absolute path, and the middleware hop into this route is
+  // relative too. Reading `X-Forwarded-Host` would make a redirect that never
+  // needed an origin depend on the operator's proxy configuration.
+  return new NextResponse(null, {
+    status: 307,
+    headers: { Location: `/${locale}${next}` },
+  });
 }
 
 /**

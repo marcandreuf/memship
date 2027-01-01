@@ -190,7 +190,7 @@ If that account cannot be logged into, put `sudo` where the writing actually hap
 files back afterwards:
 
 ```bash
-MEMSHIP_VERSION=3.8.0
+MEMSHIP_VERSION=3.8.2
 MEMSHIP_APP=/srv/openmemship/app
 
 curl -fsSL "https://github.com/marcandreuf/memship/archive/refs/tags/v${MEMSHIP_VERSION}.tar.gz" \

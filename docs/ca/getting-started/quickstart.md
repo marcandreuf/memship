@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/quickstart.md -->
-<!-- source-hash: f907b589ad23 -->
+<!-- source-hash: 61214ad933dd -->
 
 # Inici ràpid
 
@@ -93,8 +93,8 @@ Per avaluar una versió concreta, defineix `IMAGE_TAG` a totes dues ordres. Ales
 d'aquesta versió:
 
 ```bash
-IMAGE_TAG=3.8.0 docker compose pull
-IMAGE_TAG=3.8.0 PORT=8324 docker compose up -d
+IMAGE_TAG=3.8.2 docker compose pull
+IMAGE_TAG=3.8.2 PORT=8324 docker compose up -d
 ```
 
 ## 3. Executa la posada en marxa

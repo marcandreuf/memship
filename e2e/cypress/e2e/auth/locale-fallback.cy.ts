@@ -72,6 +72,30 @@ describe("Locale fallback for an unsupported language", () => {
     });
   });
 
+  it("redirects relatively, so a proxied deployment is not sent to the container", () => {
+    // The assertion the rest of this spec was missing, and the reason #727
+    // shipped. Every check here ran against the frontend served directly on
+    // localhost, where an absolute Location built from `request.url` resolves
+    // to the same place and nothing looks wrong. Behind a reverse proxy,
+    // `request.url` is the container's own bind address, so the header went out
+    // as `https://0.0.0.0:3000/es/` and the visitor reached nothing.
+    //
+    // A relative Location is correct in BOTH topologies, so asserting it is
+    // relative catches the defect without needing a proxy in front of the
+    // suite. On the pre-fix code this fails here, served directly, which is
+    // exactly the property that makes it a regression test.
+    cy.request({
+      url: "/locale-resolve?next=%2F",
+      headers: { "Accept-Language": unsupported },
+      followRedirect: false,
+    })
+      .its("headers.location")
+      .should((location: string) => {
+        expect(location, "Location must be a same-origin path").to.match(/^\//);
+        expect(location, "Location must carry no scheme or host").to.not.include("://");
+      });
+  });
+
   it("refuses to redirect off-site through the next parameter", () => {
     // `next` comes back through the visitor's browser, so it is
     // attacker-controlled: without a guard this route is an open redirect
