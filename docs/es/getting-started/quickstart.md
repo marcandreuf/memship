@@ -1,5 +1,5 @@
 <!-- source: en/getting-started/quickstart.md -->
-<!-- source-hash: 3e1bc5cec280 -->
+<!-- source-hash: 61214ad933dd -->
 
 # Prueba rápida
 
@@ -95,8 +95,8 @@ Para evaluar una versión concreta, define `IMAGE_TAG` en las dos órdenes. Heal
 de esa versión:
 
 ```bash
-IMAGE_TAG=3.8.1 docker compose pull
-IMAGE_TAG=3.8.1 PORT=8324 docker compose up -d
+IMAGE_TAG=3.8.2 docker compose pull
+IMAGE_TAG=3.8.2 PORT=8324 docker compose up -d
 ```
 
 ## 3. Ejecuta la configuración
