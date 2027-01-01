@@ -25,6 +25,7 @@ INSTALL="scripts/install.sh"
 UPGRADE="scripts/upgrade.sh"
 PUSH="scripts/push-backup.sh"
 RESTORE="scripts/db-restore.sh"
+DOCTOR="scripts/doctor.sh"
 DEV="scripts/dev.sh"
 
 survivors=0
@@ -161,6 +162,29 @@ mutate "$RESTORE" "a service that reconnects before the drop is left attached" \
 mutate "$RESTORE" "a refused drop is reported as a successful restore" \
     's/if ! docker compose exec -T db psql -U memship -d postgres --quiet -v ON_ERROR_STOP=1 \\/if docker compose exec -T db psql -U memship -d postgres --quiet -v ON_ERROR_STOP=0 \\/'
 
+mutate "$DOCTOR" "an unset off-site target is a warning, so the exit code stops carrying it" \
+    's/^        bad "BACKUP_TARGET is not set/        warn "BACKUP_TARGET is not set/'
+
+mutate "$DOCTOR" "the verdict is always 0, so cron never hears about anything" \
+    's/^if \[ "\$FAILURES" -gt 0 \]; then$/if [ "$FAILURES" -gt 99 ]; then/'
+
+mutate "$DOCTOR" "an unreadable beat store fails on its own, which it must never do" \
+    's/^        skip "beat'"'"'s schedule store could not be read/        bad "beat'"'"'s schedule store could not be read/'
+
+mutate "$DOCTOR" "a restarting container is no longer named as a loop" \
+    's/^            restarting)$/            never-a-real-state)/'
+
+mutate "$DOCTOR" "an ownership mismatch on the session key reads as a match" \
+    's/!= "$want_uid"/= "$want_uid"/g'
+
+mutate "$DOCTOR" "a deployment file's checksum is compared with itself" \
+    's/^                    \[ "\$got" = "\$want" \]/                    [ "$got" = "$got" ]/'
+
+mutate "$DOCTOR" "restart churn is never reported" \
+    's/\$4 + 0 >= t/$4 + 0 >= 99999/'
+
+mutate "$DOCTOR" "a dump that stopped being written is never called stale" \
+    's/^        if \[ "\$dump_age_days" -gt "\$MAX_DUMP_AGE_DAYS" \]; then$/        if [ "$dump_age_days" -gt 99999 ]; then/'
 mutate "$DEV" "the worker status greps the ps table for celery again, so beat answers for it" \
     's@if running_service "celery-worker"; then@if docker compose -f "$BACKEND_COMPOSE" ps --status running 2>/dev/null | grep -q "celery"; then@'
 

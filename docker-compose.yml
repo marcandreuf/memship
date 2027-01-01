@@ -100,8 +100,15 @@ services:
       - ${MEMSHIP_DATA_ROOT:-./data}/caddy/data:/data
       - ${MEMSHIP_DATA_ROOT:-./data}/caddy/config:/config
     depends_on:
-      - frontend
-      - api
+      frontend:
+        condition: service_started
+      # Not a bare depends_on: with the API healthcheck below, the proxy waits
+      # until the API is actually serving instead of only until its container
+      # exists. `docker compose up -d` then refuses out loud when the API never
+      # comes healthy — a migration that declined, say — instead of putting
+      # Caddy in front of an API that answers every request with an error.
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
   api:
@@ -133,6 +140,19 @@ services:
       # which makes every stored SSO/payment secret undecryptable — see
       # SECRETS_KEY_FILE in backend/app/core/config.py.
       - ${MEMSHIP_DATA_ROOT:-./data}/storage:/app/storage
+    healthcheck:
+      # The image carries no curl and no wget, which is why this is python's
+      # urllib — the same reason scripts/verify-deployment.sh probes from the
+      # host rather than with an exec.
+      #
+      # This is what caddy and frontend wait on, so start_period is generous:
+      # the API applies database migrations before it serves, and a release with
+      # a long migration must not look like a failed boot.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
     depends_on:
       db:
         condition: service_healthy
@@ -183,6 +203,22 @@ services:
       RUN_MIGRATIONS: 0
     volumes:
       - ${MEMSHIP_DATA_ROOT:-./data}/celerybeat:/var/lib/celery
+    healthcheck:
+      # Beat answers no inspect call: it is a producer, and `celery inspect
+      # ping` is answered by workers whether or not beat is alive. Without this,
+      # `docker compose ps` reports beat as running whatever it is doing, and a
+      # beat that died takes the scheduled billing run, the dunning run and the
+      # seat-deadline sweeps with it while every surface reports health.
+      #
+      # So the liveness signal is its own schedule store. PersistentScheduler
+      # flushes it every celery.beat.Scheduler.sync_every (180s on celery 5.6)
+      # and the shortest entry in beat_schedule fires every five minutes, so an
+      # mtime older than ten minutes means the loop has stopped ticking.
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/var/lib/celery/celerybeat-schedule') < 600 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     depends_on:
       db:
         condition: service_healthy
@@ -201,7 +237,10 @@ services:
     environment:
       - API_BASE_URL=http://api:8000
     depends_on:
-      - api
+      # Every page this serves fetches from the API, so waiting for it to be
+      # healthy rather than merely created is what the healthcheck above buys.
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
   redis:
